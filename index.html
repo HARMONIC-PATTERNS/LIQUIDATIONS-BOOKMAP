@@ -1,0 +1,1596 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HARMONICPATTERNS · Liquidation Heatmap</title>
+<style>
+  :root{--bg:#07030e;--panel:#120820;--txt:#e8e0f0;--dim:#8a7f9a;--acc:#fb8761;--gold:#fcfdbf}
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%}
+  body{background:var(--bg);color:var(--txt);font:13px/1.35 system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+  header{background:var(--panel);padding:6px 12px;display:flex;flex-direction:column;gap:5px;flex-shrink:0}
+  .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .brand{font-weight:800;letter-spacing:1px;font-size:14px}
+  .brand small{color:var(--dim);font-weight:400;letter-spacing:0}
+  button,select{background:#221238;color:var(--txt);border:1px solid #3a2455;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:11px}
+  button.on{background:var(--acc);color:#1a0a00;border-color:var(--acc);font-weight:700}
+  .lbl{font-size:9px;letter-spacing:2px;color:var(--dim)}
+  #strip{display:flex;gap:3px;overflow-x:auto;max-width:52vw;padding-bottom:2px}
+  #strip button{flex-shrink:0}
+  #chip{margin-left:auto;font-size:11px;padding:3px 10px;border-radius:20px;background:#333;color:#ccc;white-space:nowrap}
+  #chip.live{background:#1e3a24;color:#7ee2a0}#chip.warn{background:#3a331e;color:#ffe08a}#chip.bad{background:#3a1e1e;color:#ff9a9a}
+  #age{font-size:10px;color:var(--dim);white-space:nowrap}
+  #tfChip{background:#3a2455;border-radius:6px;padding:3px 9px;font-weight:800;font-size:11px;color:var(--gold)}
+  main{position:relative;flex:1;min-height:0}
+  canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+  .float{position:absolute;background:rgba(10,5,18,.88);backdrop-filter:blur(4px);border:1px solid #3a2455;border-radius:10px;padding:8px 12px;z-index:4}
+  #topLeft{position:absolute;top:10px;left:10px;z-index:4;display:flex;gap:6px;align-items:center}
+  #palChip{background:#000;color:#fff;font-weight:800;letter-spacing:2px;font-size:11px;padding:5px 12px;border-radius:6px}
+  #fsBtn{background:#000;border:1px solid #241536;color:#fff;font-size:13px;padding:4px 8px;border-radius:6px}
+  #cards{position:absolute;top:46px;left:10px;display:flex;gap:8px;z-index:4;align-items:flex-start}
+  .card h3{font-size:8.5px;letter-spacing:2px;color:var(--dim);margin-bottom:3px}
+  .big{font-size:22px;font-weight:800}
+  .sub{font-size:10px;color:var(--dim)}
+  #rating{display:inline-block;padding:2px 9px;border-radius:6px;font-weight:800;font-size:12px}
+  #ladderCard{display:none}
+  #ladderCard table{border-collapse:collapse;font-size:10.5px}
+  #ladderCard td,#ladderCard th{padding:1px 5px;text-align:right}
+  #ladderCard th{color:var(--dim);font-weight:400;font-size:8.5px}
+  #ladderCard td:first-child{text-align:left;color:var(--dim)}
+  #ladderCard td.hit{color:#ffd54f;font-weight:800;text-shadow:0 0 6px rgba(255,213,79,.55)}
+  .dn{color:#ff8a8a}.up{color:#7ee2a0}
+  #feedCard{bottom:158px;left:10px;width:252px;max-height:24vh;overflow:hidden}
+  .fr{display:flex;gap:6px;font-size:10px;padding:2px 0;border-bottom:1px solid #221238;align-items:center}
+  .fr b{padding:0 5px;border-radius:4px;font-size:8.5px}
+  .fr b.long{background:#3a1e1e;color:#ff9a9a}.fr b.short{background:#1e3a24;color:#7ee2a0}
+  .fr span:last-child{margin-left:auto;color:var(--dim)}
+  #mainCard{bottom:10px;left:10px;width:212px;border-color:#241536;background:rgba(8,4,14,.92)}
+  #mainCard h3{color:var(--gold);font-size:9px;letter-spacing:2px;margin-bottom:5px}
+  #mainCard .mc-sub{font-size:10.5px;font-weight:700;color:#fff;line-height:1.3}
+  #mainCard .big{font-size:32px;color:#fff;margin:2px 0 4px}
+  #gauge{height:5px;width:100%;background:#221238;border-radius:3px;overflow:hidden}
+  #gaugeBar{height:100%;width:0%;background:linear-gradient(90deg,#b5367a,#fb8761,#fcfdbf);transition:width .4s}
+  #mainCard .mc-foot{margin-top:7px;font:11px ui-monospace,Consolas,monospace;color:#e8e0f0}
+  #magDir{color:var(--dim);font-size:9px;margin-left:4px}
+  #goLive{position:absolute;bottom:12px;right:136px;display:none;z-index:5;background:var(--acc);color:#1a0a00;font-weight:800;border-radius:20px;padding:5px 12px;border:none}
+  #chatBtn{position:absolute;bottom:10px;right:12px;z-index:5;font-weight:800;letter-spacing:1px;background:#12081f;border:1px solid #3a2455;border-radius:20px;padding:6px 14px}
+  #chatBtn i{color:#ff4d5e;font-style:normal}
+  #chatPanel{bottom:46px;right:12px;width:240px;display:none;z-index:5}
+  #chatLog{max-height:130px;overflow-y:auto;font-size:11px;margin:5px 0}
+  #chatLog div{padding:2px 0;border-bottom:1px solid #221238}
+  #chatIn{width:100%;background:#0a0512;border:1px solid #3a2455;color:var(--txt);border-radius:6px;padding:4px 6px;font-size:11px}
+  #tip{position:absolute;pointer-events:none;background:#000d;padding:5px 8px;border-radius:6px;font-size:11px;display:none;white-space:pre;z-index:6}
+  #toast{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:#3a331e;color:#ffe08a;padding:7px 14px;border-radius:8px;font-size:12px;display:none;z-index:7}
+  /* [PARCHE-12] alertas institucionales (pointer-events:none → jamás estorban al gráfico) */
+  #alerts{position:absolute;top:46px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:8;pointer-events:none;max-width:min(92vw,560px)}
+  .alert{padding:6px 14px;border-radius:8px;border:1px solid;font-size:12px;font-weight:800;letter-spacing:.5px;box-shadow:0 4px 18px #000a;animation:alIn .25s ease-out;transition:opacity .35s,transform .35s}
+  .alert span{display:block;font-size:10px;font-weight:400;letter-spacing:0;margin-top:2px;opacity:.9}
+  .alert.bear{background:rgba(58,30,30,.94);border-color:#ff4d5e;color:#ff9a9a}
+  .alert.bull{background:rgba(18,48,28,.94);border-color:#2be08a;color:#7ee2a0}
+  .alert.big{background:rgba(51,38,14,.94);border-color:#ffb84d;color:#ffd9a8}
+  .alert.out{opacity:0;transform:translateY(-6px)}
+  @keyframes alIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+  /* [PARCHE-14] panel PATRONES AVANZADOS (réplica fiel de la captura · tema claro · aditivo) */
+  #advPanel{top:10px;right:12px;width:302px;display:none;z-index:9;background:#fff;color:#111;border:1px solid #d9d2e6;max-height:calc(100% - 24px);overflow-y:auto;padding:10px 14px}
+  #advPanel h3{font-size:10px;letter-spacing:1.6px;color:#8a8a8a;font-weight:600;margin-bottom:4px;display:flex;align-items:center}
+  .adv-x{margin-left:auto;cursor:pointer;color:#9a93a6;font-size:12px}
+  .adv-r{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #ececf2;cursor:pointer}
+  .adv-r b{font-size:12px;color:#111;line-height:1.25}
+  .adv-r input[type=checkbox]{width:15px;height:15px;accent-color:#111;flex-shrink:0;cursor:pointer}
+  .adv-f{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #ececf2}
+  .adv-f:last-child{border-bottom:none}
+  .adv-f span{flex:1;font-size:12px;color:#222;line-height:1.25}
+  .adv-f input[type=number]{width:76px;padding:6px 8px;border:1px solid #cfcfd6;border-radius:7px;font-size:12px;color:#111;background:#fff;flex-shrink:0}
+  .adv-f input[type=color]{width:40px;height:30px;border:1px solid #cfcfd6;border-radius:7px;padding:2px;background:#fff;cursor:pointer;flex-shrink:0}
+  .adv-i{flex-shrink:0;width:15px;height:15px;border-radius:50%;background:#b9b3c4;color:#fff;font:italic 700 10px/15px Georgia,serif;text-align:center;cursor:help}
+  /* [PARCHE-15] heatmap: visibilidad + intensidad Bookmap (aditivo · id-scoped: no toca otros inputs) */
+  #hmRange{-webkit-appearance:none;appearance:none;width:110px;height:4px;background:#221238;border-radius:2px;outline:none;cursor:ew-resize;vertical-align:middle}
+  #hmRange::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:12px;height:12px;border-radius:50%;background:var(--acc);border:1px solid #1a0a00;cursor:ew-resize}
+  #hmRange::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--acc);border:1px solid #1a0a00;cursor:ew-resize}
+  #hmVal{font-size:10px;font-weight:800;color:var(--gold);min-width:36px;text-align:right}
+  /* [PARCHE-16] selector BIGTRADERS: tamaño de liquidación elegible (id-scoped · aditivo) */
+  #bigSel{color:var(--gold);font-weight:700}
+  #bigUsd{width:96px;background:#0a0512;border:1px solid #3a2455;color:var(--gold);border-radius:6px;padding:3px 6px;font-size:11px;font-weight:700}
+  /* [PARCHE-17] selector UNIVERSO COMPLETO de criptomonedas (id-scoped · aditivo · no toca otros inputs) */
+  #coinSearch{width:170px;background:#0a0512;border:1px solid #3a2455;color:var(--txt);border-radius:6px;padding:3px 8px;font-size:11px}
+  #coinSearch::placeholder{color:var(--dim)}
+  #coinSel{max-width:210px;color:var(--gold);font-weight:700}
+  #coinGo{color:var(--acc);font-weight:700}
+  #coinReload{font-weight:700}
+  #coinCount{font-size:9.5px;color:var(--dim);white-space:nowrap}
+  /* [PARCHE-18] desplegables PARES + TEMPORALIDADES (id-scoped · aditivo · no toca otros inputs) */
+  #pairSel{max-width:200px;color:var(--gold);font-weight:700}
+  #tfSel{color:var(--gold);font-weight:700}
+  /* [PARCHE-19] cabecera compacta réplica captura 2 · SOLO OCULTAR (nodos, handlers y lógica 100% intactos) */
+  #lblMarket,#mkts,#coinSel,#coinCount,#fsHead,#row3{display:none!important}
+  /* [PARCHE-20] REPLAY DE BARRAS · réplica rdock/rbadge TF·PRO (aditivo · id-scoped · cero daño colateral) */
+  #rpBadge{position:absolute;top:10px;right:12px;z-index:6;display:none;background:rgba(41,98,255,.18);border:1px solid rgba(41,98,255,.6);color:#7fb0ff;font-size:10.5px;font-weight:800;letter-spacing:1px;padding:3px 9px;border-radius:7px}
+  #rpDock{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:6;display:none;align-items:center;gap:6px;background:rgba(10,5,18,.92);border:1px solid rgba(41,98,255,.45);border-radius:12px;padding:6px 10px;box-shadow:0 12px 40px rgba(0,0,0,.55);max-width:94vw;flex-wrap:wrap;justify-content:center;user-select:none}
+  #rpDock button{padding:4px 9px;border-radius:7px;font-weight:700;color:#7fb0ff}
+  #rpDock button:hover{background:rgba(41,98,255,.15)}
+  #rpDock button:disabled{cursor:default}
+  #rpDock select{padding:2px 4px;font-size:10px}
+  #rpCnt{color:var(--dim);font-variant-numeric:tabular-nums;font-size:11px;min-width:70px;text-align:center}
+  #rpLive{color:var(--gold)!important}
+  #how{position:fixed;inset:0;background:#000a;display:none;z-index:20;align-items:center;justify-content:center}
+  #how .box{background:var(--panel);border:1px solid #3a2455;border-radius:12px;max-width:540px;padding:20px;position:relative}
+  #how h2{font-size:16px;margin-bottom:10px}#how h4{color:var(--acc);margin:10px 0 3px;font-size:13px}
+  #how p{font-size:12px;color:#cfc4dd}
+  #how .x{position:absolute;top:10px;right:12px;cursor:pointer;background:none;border:none;color:var(--dim);font-size:16px}
+  footer{padding:4px 12px;font-size:9.5px;color:var(--dim);display:flex;gap:10px;align-items:center;background:var(--panel);flex-shrink:0;flex-wrap:wrap}
+  #grad{width:120px;height:7px;border-radius:4px}
+  a{color:var(--acc);text-decoration:none}
+  @media(max-height:620px){#feedCard{display:none}}
+  @media(max-width:760px){#cards{top:44px}#mainCard{width:180px}#mainCard .big{font-size:26px}#rpDock{bottom:64px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="row" id="row1">
+    <span class="brand">HARMONICPATTERNS <small>· <span id="subTitle">BTC</span> Liquidation Heatmap</small></span>
+    <select id="palSel" title="Paleta"></select>
+    <button id="hmBtn" class="on" onclick="hmToggle()" title="Mostrar / ocultar TODO el mapa de calor (oculto = solo velas)">HEATMAP</button>
+    <span class="lbl">INTENSIDAD</span><input type="range" id="hmRange" min="0" max="300" step="5" value="100" title="Intensidad del heatmap estilo Bookmap · ← menos / más → · doble clic = 100%"><span id="hmVal">100%</span>
+    <button onclick="how.style.display='flex'">? How to read this ▸</button>
+    <button id="fsHead" onclick="document.documentElement.requestFullscreen()">⛶ Full screen</button>
+    <button id="rpBtn" title="Replay de barras · misma lógica TF·PRO (✂ inicio · ▶ reproducción · corte arrastrable)">⏯ REPLAY</button>
+    <span id="chip">CARGANDO…</span><span id="age"></span>
+  </div>
+  <div class="row" id="row2"><span class="lbl" id="lblMarket">MARKET</span><span id="mkts" class="row"></span>
+    <span class="lbl">PAR</span><input id="coinSearch" list="coinList" placeholder="🔎 cualquier cripto (ej: PEPE)" autocomplete="off" spellcheck="false" title="Escribe cualquier ticker (PEPE, WIF, ARB…) y pulsa Enter o IR ▸ · autocompletado con TODO el mercado USDT (PARCHE-17)"><datalist id="coinList"></datalist><button id="coinGo" title="Ir al ticker escrito (PARCHE-17)">IR ▸</button><select id="pairSel" title="TODOS los pares de criptomonedas USDT · ordenados por volumen 24 h ↓ (PARCHE-18)"></select><select id="coinSel" title="Universo completo USDT ordenado por volumen 24 h (PARCHE-17)"></select><button id="coinReload" title="Recargar el universo de mercados (PARCHE-17)">⟳</button><span id="coinCount"></span>
+    <button id="openAllBtn" onclick="openAll()" style="color:var(--acc)">OPEN THEM ALL →</button></div>
+  <div class="row" id="row3"><span class="lbl" id="lblTf">TF</span><span id="units" class="row"></span><div id="strip"></div>
+    <span id="tfChip">15m</span>
+    <select id="tfSel" title="Temporalidad completa · SEG / MIN / HORA / DÍA / SEM / MES / AÑO ordenados (PARCHE-18)"></select>
+    <button id="ladBtn" onclick="showLadder=!showLadder;this.className=showLadder?'on':'';ladderCard.style.display=showLadder?'block':'none'">RANGOS</button><button id="sigBtn" class="on" onclick="showSignals=!showSignals;this.className=showSignals?'on':'';$('alerts').style.display=showSignals?'flex':'none'">SEÑALES</button><button id="advBtn" onclick="advToggle()">⚙ PATRONES</button><span class="lbl" id="lblBig">BIGTRADERS ≥</span><select id="bigSel" title="Tamaño mínimo de liquidación BigTraders (nocional USD) · se aplica EN VIVO y se guarda localmente (PARCHE-16)"></select><input type="number" id="bigUsd" min="1000" max="1000000000" step="1000" title="USD libre: escribe cualquier tamaño entre 1.000 y 1.000.000.000 y pulsa Enter (PARCHE-16)"></div>
+</header>
+<main id="chartWrap">
+  <canvas id="cv"></canvas>
+  <div id="topLeft"><button id="fsBtn" onclick="document.documentElement.requestFullscreen()" title="Pantalla completa">⛶</button><span id="palChip">MAGMA</span></div>
+  <div id="cards">
+    <div class="float card"><h3>TECHNICAL RATING</h3><span id="rating">—</span><div class="sub" id="rsiTxt" style="margin-top:3px">—</div></div>
+    <div class="float card" id="ladderCard"><h3>RANGO DE LIQUIDACIONES</h3><table id="ladder"></table></div>
+  </div>
+  <div class="float card" id="feedCard"><h3>LIQUIDACIONES <span id="liqMode"></span> · <span id="liqN">0</span></h3><div id="feed"><div class="sub">esperando stream…</div></div></div>
+  <div class="float" id="mainCard">
+    <h3>LIQUIDATION HEATMAP</h3>
+    <div class="mc-sub">CHANCE TO HIT<br>MAGNET ZONE</div>
+    <div class="big" id="chance">—</div>
+    <div id="gauge"><div id="gaugeBar"></div></div>
+    <div class="mc-foot"><span id="magnet">—</span> · <span id="magNote">—</span><span id="magDir"></span></div>
+  </div>
+  <button id="goLive" onclick="resetView()">⟲ EN VIVO</button>
+  <button id="chatBtn" onclick="chatPanel.style.display=chatPanel.style.display==='block'?'none':'block'"><i>●</i> LIVE CHAT</button>
+  <div class="float" id="chatPanel"><h3 class="lbl">CHAT LOCAL (demo · sin servidor)</h3><div id="chatLog"></div><input id="chatIn" placeholder="escribe y pulsa Enter…"></div>
+  <div id="tip"></div><div id="toast"></div>
+  <div id="alerts"></div>
+  <!-- [PARCHE-20] REPLAY DE BARRAS · badge + dock (réplica TF·PRO · aditivo) -->
+  <div id="rpBadge">REPLAY</div>
+  <div id="rpDock">
+    <button id="rpPick" title="Seleccionar barra de inicio — click en la vela deseada (Esc cancela)">✂</button>
+    <button id="rpBack" title="Retroceder">⏮</button>
+    <button id="rpPlay" title="Reproducir/Pausa">▶</button>
+    <button id="rpStep" title="Avanzar 1 barra">⏭</button>
+    <select id="rpSpeed" title="Velocidad de reproducción"><option value="1">1 b/s</option><option value="2" selected>2 b/s</option><option value="5">5 b/s</option><option value="10">10 b/s</option><option value="25">25 b/s</option></select>
+    <span id="rpCnt">—</span>
+    <button id="rpLive" title="Volver a datos en vivo">⦿ En vivo</button>
+  </div>
+  <!-- [PARCHE-14] PATRONES AVANZADOS · réplica milimétrica de la captura 2 (aditivo) -->
+  <div id="advPanel" class="float">
+    <h3>PATRONES AVANZADOS<span class="adv-x" onclick="advToggle()" title="Cerrar">✕</span></h3>
+    <label class="adv-r"><input type="checkbox" id="advClusters" checked><b>Clústeres: resaltar zonas de 2+ gaps cercanos</b><i class="adv-i" title="Agrupa gaps activos (FVG de 3 velas + gap de rango) separados ≤ N ticks de referencia. 2+ gaps = zona fuerte sombreada + alerta.">i</i></label>
+    <div class="adv-f"><span>Clúster: distancia máx. entre gaps (ticks de REFERENCIA)</span><input type="number" id="advTicks" value="10" min="1" max="1000"><i class="adv-i" title="1 tick de REFERENCIA = resolución del heatmap (rango del modelo / 220 bins). Auto-escala por mercado y temporalidad. Distancia máxima entre bordes de gaps para formar un mismo clúster.">i</i></div>
+    <div class="adv-f"><span>Clúster: color de zona fuerte</span><input type="color" id="advColor" value="#ff9800"></div>
+    <label class="adv-r"><input type="checkbox" id="advSeq" checked><b>Secuencia: dirección acumulada y evolución de tamaño</b><i class="adv-i" title="Rachas de gaps consecutivos en la misma dirección: desplazamiento acumulado (Δ ticks) y evolución % del tamaño (aceleración / agotamiento).">i</i></label>
+    <div class="adv-f"><span>Secuencia: longitud mínima para confirmar/alertar</span><input type="number" id="advSeqLen" value="3" min="2" max="50"></div>
+    <label class="adv-r"><input type="checkbox" id="advFill" checked><b>Velocidad de relleno: duración del impacto</b><i class="adv-i" title="Tiempo desde la creación del gap hasta su relleno TOTAL (el precio cruza el borde lejano). Relleno ≤ umbral = impacto RÁPIDO ⚡ con alerta.">i</i></label>
+    <div class="adv-f"><span>Umbral de relleno RÁPIDO (horas)</span><input type="number" id="advFastH" value="24" min="1" max="8760"></div>
+  </div>
+</main>
+<footer><span>menos liquidez</span><div id="grad"></div><span>más liquidez</span><span>· 🔴 longs liquidados · 🟢 shorts</span><span>· ⚡ BigTraders ≥ $<span id="bigFoot">50K</span> · ▲ LARGE BUY / ▼ LARGE SELL · ▬ BID/ASK WALLS</span><span style="margin-left:auto">⚠ Bandas = modelo estimado + liquidaciones reales (muestreo 1/s) · Educativo, no asesoramiento financiero</span></footer>
+<div id="how"><div class="box"><button class="x" onclick="how.style.display='none'">✕</button>
+  <h2>Bitcoin Magnet Heatmap</h2>
+  <p>Un heatmap de liquidaciones. Muestra los niveles de precio donde los traders apalancados serían forzados a salir, más la zona hacia la que el precio tiende a ser "atraído".</p>
+  <h4>Heatmap bands</h4><p>Las bandas brillantes son niveles con mucho apalancamiento acumulado (modelo volumen × tiers 5x–100x, reforzado con liquidaciones reales del stream forceOrder). Cuanto más brillante, más posiciones se liquidarían ahí. Cuando el precio barre una banda, se apaga EN VIVO.</p>
+  <h4>Magnet 🧲</h4><p>La zona de liquidez fuerte más cercana y la probabilidad (en %) de que el precio la alcance. El precio tiende a ser atraído hacia estas zonas. La probabilidad se calcula con la distancia normalizada por la volatilidad realizada de la ventana y la masa del cluster (metodología documentada por la casa): distancia, volatilidad y liquidez acumulada.</p>
+  <h4>Navegación</h4><p>Arrastra el gráfico para moverte libremente (arriba/abajo/izquierda/derecha). Rueda = zoom temporal centrado en el cursor. Rueda o arrastre sobre el eje de precios = escala vertical. Doble clic o botón ⟲ EN VIVO = volver al seguimiento automático.</p>
+  <h4>Temporalidades</h4><p>SEG 1–50 · MIN 1–60 · HORA 1–24 · DÍA 1–30 · SEM 1–7 · MES 1–12 · AÑO 1–20. Los intervalos no nativos del exchange se agregan en el cliente desde la vela base. Si no hay historia suficiente (BTC ≈ 9 años) se avisa.</p>
+  <h4>Señales institucionales ⚡ (PARCHE-12)</h4><p><b>BIGTRADERS</b>: salta una alerta y un rombo brillante en la vela cuando se liquida una posición ≥ el umbral elegido en el selector BIGTRADERS ≥ (PARCHE-16); cada evento posterior vuelve a saltar (anti-spam 20 s). <b>MARKET CONDITION CHANGE: BEARISH/BULLISH</b>: cambio de régimen por EMA20/50 + momentum + imbalance del libro (línea vertical punteada + etiqueta). <b>REVERSAL SIGNALS: POSSIBLE BOTTOM (IMBALANCE + BULLISH)</b>: sobreventa/capitulación con bids dominantes y estabilización (doble chevron ▲▲). <b>BID WALLS / ASK WALLS</b>: muros del libro en vivo (nivel ≥ 6× mediana y ≥ 10% de la profundidad visible) como bandas translúcidas que se mueven libremente con el libro. <b>LARGE BUY / LARGE SELL</b>: trades agresivos ≥ US$50.000 (LARGE_USD) como triángulos transparentes que se desvanecen. Todo va pintado en el canvas y las alertas usan pointer-events:none: cero interferencia con paneo, zoom o crosshair. Botón SEÑALES = encender/apagar.</p>
+  <h4>Patrones avanzados de gaps ⚙ (PARCHE-14)</h4><p><b>GAP</b> = imbalance de 3 velas (FVG: el mínimo de la vela actual queda por encima del máximo de hace 2 velas, o su espejo bajista) + gap de rango clásico entre velas contiguas. Solo se confirma con vela CERRADA (anti-repaint); el relleno se vigila en vivo. <b>Clústeres</b>: 2+ gaps activos separados ≤ N ticks de REFERENCIA (1 tick = resolución del heatmap, auto por mercado/TF) → zona fuerte sombreada en el color elegido + alerta. <b>Secuencia</b>: racha de gaps en la misma dirección con dirección acumulada (Δ ticks) y evolución % del tamaño; al alcanzar la longitud mínima se confirma y alerta. <b>Velocidad de relleno</b>: duración creación→relleno total; ≤ umbral en horas = RÁPIDO ⚡. El panel ⚙ PATRONES replica los controles de la captura; todo se pinta bajo las velas sin interferir con paneo/zoom/crosshair.</p>
+  <h4>Mapa de calor: visibilidad + intensidad 🎚 (PARCHE-15)</h4><p>El botón <b>HEATMAP</b> oculta/muestra TODO el mapa de calor al instante: oculto = solo las velas sobre fondo limpio (el modelo, el magnet, los rangos, las señales y los gaps siguen calculándose intactos y se controlan con sus propios botones). El deslizador <b>INTENSIDAD</b> (0–300%) ajusta el brillo de las bandas estilo Bookmap: izquierda = más tenues, derecha = más brillantes y saturadas. 100% = imagen original exacta, píxel a píxel. Doble clic sobre la barra = volver a 100%. Ambos ajustes se guardan localmente.</p>
+  <h4>BigTraders: tamaño elegible + línea del punto exacto ⚡ (PARCHE-16)</h4><p>El selector <b>BIGTRADERS ≥</b> (presets 10K…100M) y la casilla de <b>USD libre</b> (1.000…1.000.000.000) cambian EN VIVO el tamaño mínimo de liquidación institucional: rombos, alertas futuras y la <b>línea horizontal del punto EXACTO</b> donde ocurrió cada liquidación ≥ umbral se recalculan al instante sobre el buffer reciente (rojo = long liquidado · verde = short liquidado). La línea nace en la vela del evento, marca el precio exacto con un punto y se extiende hasta el eje con etiqueta ⚡ $tamaño @ precio (se desvanece a los 10 min, igual que el rombo). El ajuste se guarda localmente. LARGE BUY/SELL conserva su propio umbral independiente (LARGE_USD).</p>
+  <h4>Universo completo de criptomonedas 🔎 (PARCHE-17)</h4><p>El bloque <b>PAR</b> permite elegir CUALQUIER criptomoneda del mercado: el buscador autocompleta con todo el universo de pares USDT (Binance Futures → Bybit linear → Binance Spot como respaldo, ordenado por volumen 24 h) y el desplegable lo lista completo. También puedes escribir un ticker libre (PEPE, WIF, ARB… aunque no esté en la lista) y pulsar <b>IR ▸</b> o Enter: se intenta EN VIVO con la misma cascada de fuentes de siempre y, si no existe o la red lo bloquea, cae al DEMO etiquetado. <b>⟳</b> recarga el universo. Los 11 accesos rápidos y OPEN THEM ALL conservan su lista y lógica EXACTAS; el modelo, el magnet, los rangos, las señales y los gaps no se tocan: el parche solo amplía el registro de símbolos (MARKETS intacto + registro dinámico DYN) y siembra el precio base del DEMO para tickers nuevos. Los decimales se adaptan automáticamente a monedas de precio muy bajo (PEPE/SHIB…) sin cambiar el formato de los mercados clásicos (≥ 0.01 idéntico).</p>
+  <h4>Replay de barras ⏯ (PARCHE-20 · misma lógica TF·PRO)</h4><p><b>⏯ REPLAY</b> entra en modo selección: la línea azul ✂ sigue el cursor sobre el histórico completo; click fija la vela de inicio (Esc cancela · Enter confirma · ←→ con Shift ×10 mueve la selección). Confirmado el inicio, el gráfico reproduce SOLO la información disponible hasta esa vela (velas + heatmap + magnet + rating + gaps causales, jamás lookahead); el feed en vivo queda en guardia y se reanuda al salir. Dock idéntico a TF·PRO: ✂ elegir inicio · ⏮ retroceder · ▶/⏸ reproducir/pausa · ⏭ avanzar 1 barra · velocidad 1/2/5/10/25 barras/s · contador (vela actual / total) · ⦿ En vivo. La línea de corte confirmada es invisible pero arrastrable (±6 px, cursor ↔) para reposicionar el replay libremente; chip de fecha "Re: ..." en el eje durante la selección. Cambio de mercado/TF durante el replay = salida silenciosa previa y recarga en vivo (paridad exacta con TF·PRO).</p>
+  <h4>Honestidad</h4><p>Ningún exchange publica el mapa completo de posiciones: como en Coinglass, las bandas son una estimación. forceOrder es público pero muestreado (1 evento/s). El modo DEMO está siempre etiquetado.</p>
+</div></div>
+<script>
+/* ============ CONFIG (INTACTO + perilla PARCHE-7) ============ */
+const MARKETS={BTC:'BTCUSDT',ETH:'ETHUSDT',SOL:'SOLUSDT',XRP:'XRPUSDT',DOGE:'DOGEUSDT',ADA:'ADAUSDT',LINK:'LINKUSDT',AVAX:'AVAXUSDT',LTC:'LTCUSDT',GOLD:'PAXGUSDT',SILVER:null};
+const BASEPX={BTC:90000,ETH:3000,SOL:150,XRP:2,DOGE:.15,ADA:.5,LINK:15,AVAX:25,LTC:80,GOLD:2600,SILVER:30};
+/* [PARCHE-17] universo dinámico (ADITIVO): MARKETS/BASEPX originales INTACTOS · DYN=ticker→símbolo USDT · symOf=lookup unificado */
+const DYN={};let UNI=[],uniLoading=false,uniSrc='';
+const symOf=m=>MARKETS[m]||DYN[m]||null;
+const UNITS={s:{lbl:'SEG',vals:[1,2,3,4,5,6,7,8,9,10,15,20,30,40,50]},m:{lbl:'MIN',vals:range(1,60)},h:{lbl:'HORA',vals:range(1,24)},d:{lbl:'DÍA',vals:range(1,30)},w:{lbl:'SEM',vals:range(1,7)},M:{lbl:'MES',vals:range(1,12)},y:{lbl:'AÑO',vals:range(1,20)}};
+function range(a,b){return Array.from({length:b-a+1},(_,i)=>a+i)}
+const PALS={
+ magma:[[0,0,4],[28,16,68],[79,18,123],[129,37,129],[181,54,122],[229,80,100],[251,135,97],[254,194,135],[252,253,191]],
+ viridis:[[68,1,84],[72,40,120],[62,74,137],[49,104,142],[38,130,142],[31,158,137],[53,183,121],[144,215,67],[253,231,37]],
+ inferno:[[0,0,4],[31,12,72],[85,15,109],[136,34,106],[186,54,85],[227,89,51],[249,140,10],[249,201,50],[252,255,164]],
+ plasma:[[13,8,135],[75,3,161],[126,3,168],[168,34,150],[204,71,120],[232,107,91],[250,148,65],[253,195,40],[240,249,33]],
+ turbo:[[48,18,59],[70,107,227],[40,180,225],[90,225,130],[190,235,60],[250,190,40],[240,110,20],[190,40,10],[122,4,3]]};
+const BINS=220,N=300,LEV=[5,10,25,50,100],W=[.30,.30,.20,.12,.08],MMR=.005,DECAY=.985;
+const MAG_KVOL=8; /* [PARCHE-7] constante de escala volatilidad↔distancia (calibrada 90/75 vs original) */
+/* ============ [PARCHE-12] SEÑALES INSTITUCIONALES (ADITIVO · cero daño colateral) ============ */
+let BIG_USD=50000;    /* ⚡ BigTraders: liquidación ≥ US$50.000 nocional [PARCHE-16] valor por defecto · ahora ELEGIBLE en vivo con el selector BIGTRADERS ≥ */
+const LARGE_USD=50000;  /* LARGE BUY/SELL: trade agresivo ≥ US$50.000 nocional */
+const WALL_MULT=6,WALL_SHARE=.10,WALL_FLOOR=25000,WALL_NEAR=.03; /* detector de muros del libro */
+const ALERT_CD={big:20000,cond:45000,bottom:90000,trade:30000};  /* anti-spam de alertas (ms) */
+const UMS={s:1e3,m:6e4,h:36e5,d:864e5,w:6048e5};
+/* ============ ESTADO (INTACTO + view) ============ */
+let mkt='BTC',tf={unit:'m',n:15},pal='magma',seq=0,S=null,mode='demo',fetching=false,progressMsg='',demoReason='',retryAt=0;
+let showLadder=false,events=[],feed=[],liqCount=0,M=null,prevShown=0,ratingTick=0,bucketVol=0,liveBase=null;
+let ws=null,pingT=null,connT=null,srcIdx=0,fails=0,restRetryAt=0,lastTick=0,tickCnt=0,rate=0,lastRefresh=0,needRefresh=false;
+let demoTimers=[],curPlan=null,curSrc='',baseCache=null,toastT=null;
+/* [PARCHE-12] estado de señales (independiente del estado original) */
+let showSignals=true,bigEvents=[],largeTrades=[],signals=[],walls={bid:[],ask:[]},depthTotals=null,wallsT=0,ybBook=null;
+let condState='NEUTRAL',condLast=0,lastBottom=0;const alertCd={};
+const $=id=>document.getElementById(id);
+const tfMs=()=>tf.unit==='M'?tf.n*2629800000:tf.unit==='y'?tf.n*31557600000:UMS[tf.unit]*tf.n;
+const tfLabel=()=>tf.n+tf.unit;
+function gauss(m,s){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return m+s*Math.sqrt(-2*Math.log(u))*Math.cos(6.2832*v)}
+/* ============ UI (INTACTO + palChip) ============ */
+for(const m in MARKETS){const b=document.createElement('button');b.textContent=m;b.id='m_'+m;b.onclick=()=>{mkt=m;switchAll()};$('mkts').appendChild(b)}
+for(const u in UNITS){const b=document.createElement('button');b.textContent=UNITS[u].lbl;b.id='u_'+u;b.onclick=()=>{buildStrip(u);};$('units').appendChild(b)}
+function buildStrip(u){for(const x in UNITS)$('u_'+x).className=x===u?'on':'';
+ const st=$('strip');st.innerHTML='';
+ for(const n of UNITS[u].vals){const b=document.createElement('button');b.textContent=n;b.className=(tf.unit===u&&tf.n===n)?'on':'';
+  b.onclick=()=>{tf={unit:u,n};switchAll()};st.appendChild(b)}}
+for(const p in PALS){const o=document.createElement('option');o.value=p;o.textContent=p.toUpperCase();$('palSel').appendChild(o)}
+$('palSel').onchange=e=>{pal=e.target.value;setLegend()};
+function setLegend(){$('grad').style.background='linear-gradient(90deg,'+PALS[pal].map(a=>`rgb(${a[0]},${a[1]},${a[2]})`).join(',')+')';$('palChip').textContent=pal.toUpperCase()}
+function ui(){for(const m in MARKETS)$('m_'+m).className=m===mkt?'on':'';buildStrip(tf.unit);$('tfChip').textContent=tfLabel();$('subTitle').textContent=mkt;$('palSel').value=pal;setLegend();$('ladderCard').style.display=showLadder?'block':'none';$('ladBtn').className=showLadder?'on':'';coinSync()/* [PARCHE-17] sincroniza el selector PAR */;tfSync()/* [PARCHE-18] sincroniza el desplegable TF */}
+function toast(msg){$('toast').textContent=msg;$('toast').style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>$('toast').style.display='none',5000)}
+function openAll(){const base=location.href.split('?')[0];for(const m in MARKETS)window.open(`${base}?mkt=${m}&tf=${tfLabel()}&pal=${pal}`,'_blank')}
+$('chatIn').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){const d=document.createElement('div');d.textContent='TÚ: '+e.target.value.trim();$('chatLog').appendChild(d);$('chatLog').scrollTop=1e9;e.target.value=''}};
+(function(){const q=new URLSearchParams(location.search);const qm=(q.get('mkt')||'').toUpperCase(); /* [PARCHE-17] acepta cualquier ticker por URL */
+ if(qm in MARKETS)mkt=qm;else if(/^[A-Z0-9]{2,20}$/.test(qm)){mkt=qm;DYN[qm]=qm+'USDT'}
+ const t=(q.get('tf')||'').match(/^(\d+)(s|m|h|d|w|M|y)$/);if(t&&UNITS[t[2]]&&UNITS[t[2]].vals.includes(+t[1]))tf={unit:t[2],n:+t[1]};
+ if(q.get('pal')in PALS)pal=q.get('pal')})();
+/* ============ PLAN DE VELA BASE + AGREGACIÓN (INTACTO) ============ */
+function planBase(unit,n,src){
+ const B=src==='bybit';
+ if(unit==='s')return B?null:{iv:'1s',factor:n};
+ if(unit==='m'){const nat=B?{1:'1',3:'3',5:'5',15:'15',30:'30',60:'60'}:{1:'1m',3:'3m',5:'5m',15:'15m',30:'30m',60:'1h'};
+  return nat[n]?{iv:nat[n],factor:1}:{iv:B?'1':'1m',factor:n}}
+ if(unit==='h'){const nat=B?{1:'60',2:'120',4:'240',6:'360',12:'720',24:'D'}:{1:'1h',2:'2h',4:'4h',6:'6h',8:'8h',12:'12h',24:'1d'};
+  return nat[n]?{iv:nat[n],factor:1}:{iv:B?'60':'1h',factor:n}}
+ if(unit==='d'){if(n===1)return{iv:B?'D':'1d',factor:1};if(n===7)return{iv:B?'W':'1w',factor:1};
+  if(n===3&&!B)return{iv:'3d',factor:1};return{iv:B?'D':'1d',factor:n}}
+ if(unit==='w')return{iv:B?'W':'1w',factor:n};
+ if(unit==='M')return{iv:B?'M':'1M',factor:n};
+ return{iv:B?'M':'1M',factor:12*n};
+}
+function bucketStart(t,unit,n){
+ if(unit==='M'||unit==='y'){const d=new Date(t),mi=d.getUTCFullYear()*12+d.getUTCMonth(),span=unit==='y'?12*n:n,bm=Math.floor(mi/span)*span;
+  return Date.UTC(Math.floor(bm/12),bm%12,1)}
+ const ms=UMS[unit]*n;return Math.floor(t/ms)*ms;
+}
+function aggregate(base,unit,n){
+ const out=[];let cur=null;
+ for(const c of base){const bs=bucketStart(c.t,unit,n);
+  if(!cur||cur.t!==bs){if(cur)out.push(cur);cur={t:bs,o:c.o,h:c.h,l:c.l,c:c.c,v:c.v}}
+  else{cur.h=Math.max(cur.h,c.h);cur.l=Math.min(cur.l,c.l);cur.c=c.c;cur.v+=c.v}}
+ if(cur)out.push(cur);out.shift();return out;
+}
+/* ============ REST (INTACTO) ============ */
+async function fetchPage(src,sym,iv,limit,end){
+ if(src==='bybit'){const r=await fetch(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${sym}&interval=${iv}&limit=${limit}&end=${end}`);
+  if(!r.ok)throw 0;const j=await r.json();return j.result.list.map(k=>({t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]})).reverse()}
+ const url=src==='bfut'?'https://fapi.binance.com/fapi/v1/klines':'https://api.binance.com/api/v3/klines';
+ const r=await fetch(`${url}?symbol=${sym}&interval=${iv}&limit=${limit}&endTime=${end}`);
+ if(!r.ok)throw 0;return(await r.json()).map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]}));
+}
+async function fetchHistory(sym,unit,n){
+ const need=N*(planBase(unit,n,'binance')||{factor:n}).factor;
+ for(const src of['bfut','bspot','bybit']){
+  const plan=planBase(unit,n,src);if(!plan)continue;
+  try{let out=[],end=Date.now();const pages=Math.min(16,Math.ceil(N*plan.factor/1000));
+   for(let p=0;p<pages;p++){progressMsg=`${tfLabel()} · página ${p+1}/${pages}`;
+    const lim=Math.min(1000,N*plan.factor-out.length);if(lim<=0)break;
+    const j=await fetchPage(src,sym,plan.iv,lim,end);if(!j.length)break;
+    out=j.concat(out);end=j[0].t-1;if(out.length>=N*plan.factor||j.length<lim)break}
+   let cs=aggregate(out,unit,n);
+   if(cs.length<3)throw{code:'SHORT'};
+   if(cs.length>N)cs=cs.slice(-N);
+   return{cs,base:out,plan,src};
+  }catch(e){if(e&&e.code==='SHORT')throw e}}
+ throw{code:'NODATA'};
+}
+/* ============ MODELO (INTACTO) ============ */
+function buildHistory(cs){
+ const minL=Math.min(...cs.map(c=>c.l)),maxH=Math.max(...cs.map(c=>c.h)),px=cs[cs.length-1].c;
+ const pad=Math.max((maxH-minL)*.35,px*.01),pmin=minL-pad,pmax=maxH+pad,step=(pmax-pmin)/BINS;
+ const bin=p=>{const b=Math.floor((p-pmin)/step);return b<0||b>=BINS?-1:b};
+ const act=new Float64Array(BINS),cols=[];
+ for(let i=0;i<cs.length;i++){const c=cs[i];
+  for(let j=0;j<LEV.length;j++){const bl=bin(c.c*(1-1/LEV[j]+MMR)),bs=bin(c.c*(1+1/LEV[j]-MMR));
+   if(bl>=0)act[bl]+=c.v*W[j];if(bs>=0)act[bs]+=c.v*W[j]}
+  const b0=Math.max(0,bin(c.l)),b1=Math.min(BINS-1,bin(c.h));
+  for(let b=b0;b<=b1;b++)act[b]*=.02;
+  for(let b=0;b<BINS;b++)act[b]*=DECAY;
+  if(i<cs.length-1)cols.push(act.slice())}
+ return{cs,cols,act,pmin,pmax,step,px,prevPx:px,lastT:Date.now()};
+}
+function binOf(p){const b=Math.floor((p-S.pmin)/S.step);return b<0||b>=BINS?-1:b}
+function addTiers(c){for(let j=0;j<LEV.length;j++){const bl=binOf(c.c*(1-1/LEV[j]+MMR)),bs=binOf(c.c*(1+1/LEV[j]-MMR));
+ if(bl>=0)S.act[bl]+=c.v*W[j];if(bs>=0)S.act[bs]+=c.v*W[j]}}
+function rollover(){if(RP.on)return;addTiers(S.cs[S.cs.length-1]);S.cols.push(S.act.slice());if(S.cols.length>N-1)S.cols.shift()}
+function tick(px){
+ if(!S||!(px>0)||RP.on)return;
+ const now=Date.now();let dt=(now-S.lastT)/1000;if(dt<0)dt=0;const cap=tfMs()/500;if(dt>cap)dt=cap;S.lastT=now;
+ const f=Math.pow(DECAY,dt*1000/tfMs()),a=S.act;
+ for(let b=0;b<BINS;b++)a[b]*=f;
+ const b0=Math.max(0,binOf(Math.min(S.prevPx,px))),b1=Math.min(BINS-1,binOf(Math.max(S.prevPx,px)));
+ for(let b=b0;b<=b1;b++)a[b]*=.02;
+ const last=S.cs[S.cs.length-1];last.c=px;if(px>last.h)last.h=px;if(px<last.l)last.l=px;
+ ladderSweep(S.prevPx,px); /* [PARCHE-13] barrido de rangos anclados (aditivo: no altera la lógica) */
+ S.prevPx=px;S.px=px;
+ const r=S.pmax-S.pmin;if(px<S.pmin+.03*r||px>S.pmax-.03*r)needRefresh=true;
+}
+function realLiq(side,p,q,sim){
+ if(!S||!(p>0)||!(q>0)||RP.on)return;const b=binOf(p);if(b<0)return;
+ const w=q*6;for(let k=-4;k<=4;k++){const j=Math.min(BINS-1,Math.max(0,b+k));S.act[j]+=w*Math.exp(-k*k/3)}
+ events.push({t:Date.now(),p,side});if(events.length>200)events.shift();
+ feed.unshift({t:Date.now(),p,side,q,sim});if(feed.length>7)feed.pop();liqCount++;
+ /* [PARCHE-12] ⚡ BIGTRADERS: cada liquidación ≥ BIG_USD (posteriores incluidas) → rombo + alerta */
+ const usd=p*q;
+ liqBuf.push({t:Date.now(),p,side,usd});if(liqBuf.length>LIQ_BUF_MAX)liqBuf.shift(); /* [PARCHE-16] buffer TOTAL → filtrado retroactivo por tamaño */
+ if(usd>=BIG_USD){bigEvents.push({t:Date.now(),p,side,usd});if(bigEvents.length>40)bigEvents.shift();
+  pushAlert('big',`⚡ BIGTRADERS · ${side==='long'?'LONG':'SHORT'} LIQUIDADO`,`${mkt} · $${fmtMoney(usd)} @ ${fmt(p)} · umbral $${fmtMoney(BIG_USD)}${sim?' · SIM':''}`,'big')}
+}
+function markLive(){if(mode!=='live'){mode='live';stopDemo()}lastTick=Date.now();tickCnt++;if(connT){clearTimeout(connT);connT=null;fails=0}}
+function onBaseKline(k){
+ if(!S||mode==='demo'||RP.on)return;markLive();
+ const t=+k.t,h=+k.h,l=+k.l,c=+k.c,v=+k.v,bs=bucketStart(t,tf.unit,tf.n),last=S.cs[S.cs.length-1];
+ if(bs<last.t)return;
+ if(bs>last.t){rollover();S.cs.push({t:bs,o:+k.o,h,l,c,v});if(S.cs.length>N)S.cs.shift();bucketVol=0;liveBase={t,v}}
+ else{if(liveBase&&t>liveBase.t){bucketVol+=liveBase.v;liveBase={t,v}}else if(!liveBase)liveBase={t,v};else liveBase.v=v;
+  last.h=Math.max(last.h,h);last.l=Math.min(last.l,l);last.c=c;last.v=bucketVol+v}
+ tick(c);
+}
+/* ============ WEBSOCKET (INTACTO) ============ */
+function wsCleanup(){if(ws){try{ws.onclose=null;ws.close()}catch(e){}}ws=null;clearInterval(pingT);clearTimeout(connT);connT=null}
+function connectWS(){
+ wsCleanup();if(!S||mode==='demo')return;
+ const sym=symOf(mkt),low=sym.toLowerCase(),pb=planBase(tf.unit,tf.n,'binance'),py=planBase(tf.unit,tf.n,'bybit'); /* [PARCHE-17] symOf: cualquier cripto */
+ let SRC=[{n:'Binance Futures',u:`wss://fstream.binance.com/stream?streams=${low}@kline_${pb.iv}/${low}@aggTrade/${low}@forceOrder/${low}@depth20@500ms`,t:'b'},
+          {n:'Binance Spot',u:`wss://stream.binance.com:9443/stream?streams=${low}@kline_${pb.iv}/${low}@aggTrade/${low}@depth20@100ms`,t:'b'}];
+ if(py)SRC.push({n:'Bybit',u:'wss://stream.bybit.com/v5/public/linear',t:'y',bb:py.iv});
+ if(curSrc==='bybit')SRC=SRC.filter(s=>s.t==='y');
+ if(!SRC.length){enterRest();return}
+ const s=SRC[srcIdx%SRC.length];
+ try{ws=new WebSocket(s.u)}catch(e){return nextSrc(SRC.length)}
+ const myWs=ws;
+ ws.onopen=()=>{if(s.t==='y'){ws.send(JSON.stringify({op:'subscribe',args:[`kline.${s.bb}.${sym}`,`tickers.${sym}`,`allLiquidation.${sym}`,`orderbook.50.${sym}`,`publicTrade.${sym}`]}));
+  pingT=setInterval(()=>{if(myWs.readyState===1)myWs.send('{"op":"ping"}')},20000)}};
+ connT=setTimeout(()=>{if(Date.now()-lastTick>8500)nextSrc(SRC.length)},9000);
+ ws.onmessage=ev=>{try{route(JSON.parse(ev.data),s.t)}catch(e){}};
+ ws.onclose=()=>{if(ws===myWs&&mode!=='demo')nextSrc(SRC.length)};
+ ws.onerror=()=>{try{myWs.close()}catch(e){}};
+}
+function nextSrc(len){fails++;srcIdx++;if(fails>=len)enterRest();else setTimeout(connectWS,400)}
+function enterRest(){wsCleanup();if(mode==='demo')return;mode='rest';restRetryAt=Date.now()+90000;restPoll()}
+async function restPoll(){
+ if(mode!=='rest'||!baseCache||RP.on)return;
+ try{const fresh=await fetchPage(curSrc,symOf(mkt),curPlan.iv,1000,Date.now()); /* [PARCHE-17] symOf */
+  const map=new Map(baseCache.map(c=>[c.t,c]));fresh.forEach(c=>map.set(c.t,c));
+  baseCache=[...map.values()].sort((a,b)=>a.t-b.t).slice(-N*curPlan.factor);
+  const cs=aggregate(baseCache,tf.unit,tf.n).slice(-N);
+  if(cs.length>=3){S=buildHistory(cs);lastRefresh=Date.now();needRefresh=false}
+  lastTick=Date.now();
+ }catch(e){}
+}
+function route(m,type){
+ if(!S||mode==='demo')return;
+ if(RP.on){lastTick=Date.now();return} /* [PARCHE-20] feed vivo EN GUARDIA durante replay (paridad onBase TF·PRO) · salud de conexión intacta */
+ if(type==='b'){const d=m.data||m;
+  if(d.e==='kline')onBaseKline(d.k);
+  else if(d.e==='aggTrade'){markLive();tick(+d.p);onLargeTrade(+d.p,+d.q,!d.m,false)}
+  else if(d.e==='forceOrder'){markLive();const o=d.o;realLiq(o.S==='SELL'?'long':'short',+(o.ap||o.p),+o.q,false)}
+  else if(d.e==='depthUpdate'||(!d.e&&(d.bids||d.b)))detectWalls(d.b||d.bids,d.a||d.asks)} /* [PARCHE-12] libro parcial */
+ else{if(!m.topic)return;
+  if(m.topic.startsWith('kline')){const r=m.data[0];onBaseKline({t:r.start,o:r.open,h:r.high,l:r.low,c:r.close,v:r.volume})}
+  else if(m.topic.startsWith('tickers')){if(m.data&&m.data.lastPrice){markLive();tick(+m.data.lastPrice)}}
+  else if(m.topic.startsWith('allLiquidation')){markLive();for(const r of m.data)realLiq(r.S==='Sell'?'long':'short',+r.p,+r.v,false)}
+  else if(m.topic.startsWith('orderbook')){ /* [PARCHE-12] libro Bybit (snapshot+delta) */
+   if(!ybBook||m.type==='snapshot')ybBook={b:new Map(),a:new Map()};
+   for(const[p,s]of m.data.b){+s>0?ybBook.b.set(p,+s):ybBook.b.delete(p)}
+   for(const[p,s]of m.data.a){+s>0?ybBook.a.set(p,+s):ybBook.a.delete(p)}
+   detectWalls([...ybBook.b.entries()].sort((x,y)=>+y[0]-+x[0]).slice(0,25),[...ybBook.a.entries()].sort((x,y)=>+x[0]-+y[0]).slice(0,25))}
+  else if(m.topic.startsWith('publicTrade')){markLive();for(const r of m.data)onLargeTrade(+r.p,+r.v,r.S==='Buy',false)}}
+}
+/* ============ DEMO (INTACTO) ============ */
+function stopDemo(){demoTimers.forEach(clearInterval);demoTimers=[]}
+function startDemo(){
+ stopDemo();wsCleanup();mode='demo';events=[];feed=[];liqCount=0;bucketVol=0;liveBase=null;
+ resetSignals(); /* [PARCHE-12] limpieza de señales al cambiar mercado/TF */
+ const P=BASEPX[mkt]||100,vol=Math.min(.2,.006*Math.sqrt(tfMs()/9e5));
+ let p=P*(0.92+Math.random()*.16),cs=[];const t0=Date.now()-N*tfMs();
+ for(let i=0;i<N;i++){const c=p*(1+gauss(Math.sin(i/40)*.0015,vol)),h=Math.max(p,c)*(1+Math.random()*vol*.4),l=Math.min(p,c)*(1-Math.random()*vol*.4),v=Math.abs(gauss(1000,400))+200;
+  cs.push({t:t0+i*tfMs(),o:p,h,l,c,v});p=c}
+ S=buildHistory(cs);resetView();
+ demoTimers.push(setInterval(()=>tick(S.px*(1+gauss(0,.0006))),250));
+ demoTimers.push(setInterval(()=>{rollover();const last=S.cs[S.cs.length-1];
+  S.cs.push({t:last.t+tfMs(),o:last.c,h:last.c,l:last.c,c:last.c,v:0});if(S.cs.length>N)S.cs.shift()},6000));
+ demoTimers.push(setInterval(()=>{const side=Math.random()<.5?'long':'short';
+  realLiq(side,S.px*(1+(side==='long'?-1:1)*(.002+Math.random()*.01)),Math.random()*2+.05,true)},3500));
+ /* [PARCHE-12] simulación de muros y flujo grande en DEMO (etiquetado SIM) */
+ demoTimers.push(setInterval(()=>{if(!S)return;
+  const mk=dir=>{const arr=[],n=1+Math.floor(Math.random()*3);
+   for(let k=0;k<n;k++){const p=S.px*(1+dir*(.002+Math.random()*.014)),usd=(.4+Math.random()*4)*1e6;arr.push({p,q:usd/p,usd})}return arr};
+  walls={bid:mk(-1),ask:mk(1)};
+  depthTotals={bid:walls.bid.reduce((s,x)=>s+x.usd,0)*(.6+Math.random()),ask:walls.ask.reduce((s,x)=>s+x.usd,0)*(.6+Math.random())};
+  wallsT=Date.now()},900));
+ demoTimers.push(setInterval(()=>{if(!S||Math.random()<.35)return;
+  const buy=Math.random()<.5,usd=Math.exp(gauss(Math.log(9e4),.9));
+  onLargeTrade(S.px*(1+(buy?1:-1)*Math.random()*.001),usd/S.px,buy,true)},1500));
+}
+/* ============ [PARCHE-12] MÓDULO DE SEÑALES (ADITIVO · no toca la lógica existente) ============ */
+function pushAlert(kind,title,detail,tone){
+ if(!showSignals)return false;
+ const now=Date.now();if(alertCd[kind]&&now-alertCd[kind]<ALERT_CD[kind])return false;alertCd[kind]=now;
+ const box=$('alerts'),d=document.createElement('div');d.className='alert '+tone;
+ const b=document.createElement('b');b.textContent=title;const s=document.createElement('span');s.textContent=detail;
+ d.appendChild(b);d.appendChild(s);box.prepend(d);
+ while(box.children.length>3)box.lastChild.remove();
+ setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),400)},kind==='big'?6500:9000);
+ return true;
+}
+function resetSignals(){bigEvents=[];liqBuf=[];largeTrades=[];signals=[];walls={bid:[],ask:[]};depthTotals=null;wallsT=0;ybBook=null;
+ condState='NEUTRAL';condLast=0;lastBottom=0;for(const k in alertCd)delete alertCd[k];$('alerts').innerHTML=''}
+function onLargeTrade(p,q,buy,sim){
+ if(!S||!(p>0)||!(q>0)||RP.on)return;const usd=p*q;if(usd<LARGE_USD)return;
+ largeTrades.push({t:Date.now(),p,side:buy?'buy':'sell',usd});if(largeTrades.length>150)largeTrades.shift();
+ if(usd>=LARGE_USD*10)pushAlert('trade',`LARGE ${buy?'BUY':'SELL'}`,`${mkt} · $${fmtMoney(usd)} @ ${fmt(p)}${sim?' · SIM':''}`,buy?'bull':'bear');
+}
+function detectWalls(bids,asks){
+ if(!S||RP.on)return;
+ const norm=a=>(a||[]).map(x=>({p:+x[0],q:+x[1]})).filter(x=>x.p>0&&x.q>0).map(x=>(x.usd=x.p*x.q,x));
+ const B=norm(bids),A=norm(asks);if(!B.length&&!A.length)return;
+ const all=B.concat(A),tot=all.reduce((s,x)=>s+x.usd,0);
+ const us=all.map(x=>x.usd).sort((a,b)=>a-b),med=us[us.length>>1]||1;
+ const thr=Math.max(med*WALL_MULT,tot*WALL_SHARE,WALL_FLOOR);
+ const near=x=>Math.abs(x.p-S.px)/S.px<WALL_NEAR;
+ walls={bid:B.filter(x=>x.usd>=thr&&near(x)).sort((a,b)=>b.usd-a.usd).slice(0,3),
+        ask:A.filter(x=>x.usd>=thr&&near(x)).sort((a,b)=>b.usd-a.usd).slice(0,3)};
+ depthTotals={bid:B.reduce((s,x)=>s+x.usd,0),ask:A.reduce((s,x)=>s+x.usd,0)};
+ wallsT=Date.now();
+}
+async function restDepth(){ /* muros también en respaldo REST (aislado: nunca rompe restPoll) */
+ if(mode!=='rest'||!S||RP.on)return;
+ try{let bids,asks;
+  if(curSrc==='bybit'){const r=await fetch(`https://api.bybit.com/v5/market/orderbook?category=linear&symbol=${symOf(mkt)}&limit=50`); /* [PARCHE-17] symOf */
+   if(!r.ok)return;const j=await r.json();bids=j.result.b;asks=j.result.a}
+  else{const base=curSrc==='bfut'?'https://fapi.binance.com/fapi/v1/depth':'https://api.binance.com/api/v3/depth';
+   const r=await fetch(`${base}?symbol=${symOf(mkt)}&limit=20`);if(!r.ok)return;const j=await r.json();bids=j.bids;asks=j.asks} /* [PARCHE-17] symOf */
+  detectWalls(bids,asks);
+ }catch(e){}
+}
+function detectConditions(){
+ if(!S||S.cs.length<30)return;
+ const c=S.cs.map(x=>x.c),last=c[c.length-1];
+ const e20=emaSeries(c,20).pop(),e50=emaSeries(c,Math.min(50,c.length-1)).pop();
+ const r=rsi(c,Math.min(14,c.length-2));
+ const k=Math.min(5,c.length-1),slope=(last-c[c.length-1-k])/c[c.length-1-k];
+ let sc=(e20>e50?1:-1)+(last>e20?1:-1)+(slope>0?1:-1);
+ if(depthTotals&&depthTotals.ask>0){const ratio=depthTotals.bid/depthTotals.ask;if(ratio>1.5)sc++;else if(ratio<1/1.5)sc--}
+ const ns=sc>=2?'BULLISH':sc<=-2?'BEARISH':'NEUTRAL',now=Date.now();
+ if(ns!==condState){condState=ns;
+  if(ns!=='NEUTRAL'&&now-condLast>ALERT_CD.cond){condLast=now;
+   pushAlert('cond',`MARKET CONDITION CHANGE: ${ns}`,`${mkt} · ${tfLabel()} · RSI ${r.toFixed(1)} · px ${fmt(last)}${mode==='demo'?' · SIM':''}`,ns==='BEARISH'?'bear':'bull');
+   signals.push({t:now,p:last,kind:ns==='BEARISH'?'bear':'bull'});if(signals.length>12)signals.shift()}}
+ if(now-lastBottom>ALERT_CD.bottom){
+  const downtrend=last<e50||condState==='BEARISH';
+  const capit=bigEvents.some(e=>e.side==='long'&&now-e.t<90000);
+  const imb=depthTotals&&depthTotals.ask>0&&depthTotals.bid>depthTotals.ask*1.4;
+  const stab=last>=c[c.length-2]&&c[c.length-2]>=c[c.length-3];
+  if(downtrend&&(r<38||capit)&&imb&&stab){lastBottom=now;
+   let lo=Infinity;for(let i=Math.max(0,S.cs.length-6);i<S.cs.length;i++)if(S.cs[i].l<lo)lo=S.cs[i].l;
+   pushAlert('bottom','REVERSAL SIGNALS: POSSIBLE BOTTOM',`IMBALANCE + BULLISH · bids $${fmtMoney(depthTotals.bid)} vs asks $${fmtMoney(depthTotals.ask)} · RSI ${r.toFixed(1)}${mode==='demo'?' · SIM':''}`,'bull');
+   signals.push({t:now,p:lo,kind:'bottom'});if(signals.length>12)signals.shift()}}
+}
+/* ============ [PARCHE-13] RANGOS ANCLADOS (ADITIVO · anti-repaint · cero daño colateral) ============
+   Cada nivel (100x/50x/25x/10x/5x · long y short) nace ANCLADO al precio del momento y PERMANECE
+   fijo en su rango: NO se recalcula con cada tick. Cuando el barrido del precio lo CUMPLE, cambia
+   a dorado ✓ (línea sólida + glow + etiqueta + tabla). Tras LADDER_HOLD ms se re-ancla SOLO ese
+   nivel cumplido; los niveles NO cumplidos jamás se mueven. Las velas cerradas (historia)
+   conservan su polilínea original intacta. */
+const LADDER_HOLD=12000; /* perilla: ms que un nivel queda marcado CUMPLIDO antes de re-anclarse SOLO ese nivel (Infinity = nunca re-anclar) */
+let ladderAnchor=null,ladderKey='';
+function ladderArm(o,L,side,ref){o.p=ref*(side==='long'?1-1/L+MMR:1+1/L-MMR);o.hit=false;o.t=0}
+function ensureLadder(){
+ if(!S)return;
+ const key=mkt+'|'+tfLabel();
+ if(!ladderAnchor||ladderKey!==key){ /* mercado/TF nuevo → anclaje limpio */
+  ladderKey=key;
+  ladderAnchor={rows:LEV.map(L=>{const r={L,long:{},short:{}};ladderArm(r.long,L,'long',S.px);ladderArm(r.short,L,'short',S.px);return r})};
+  return;
+ }
+ const now=Date.now();
+ for(const r of ladderAnchor.rows){
+  /* re-anclaje individual: solo el lado CUMPLIDO que agotó su hold (los demás NO se mueven) */
+  if(r.long.hit&&now-r.long.t>=LADDER_HOLD)ladderArm(r.long,r.L,'long',S.px);
+  if(r.short.hit&&now-r.short.t>=LADDER_HOLD)ladderArm(r.short,r.L,'short',S.px);
+  /* cumplimiento absoluto (respaldo REST/refresh sin ticks): el precio ya quedó al otro lado */
+  if(!r.long.hit&&S.px<=r.long.p){r.long.hit=true;r.long.t=now}
+  if(!r.short.hit&&S.px>=r.short.p){r.short.hit=true;r.short.t=now}
+  /* sanidad tras rebuild del modelo: nivel fuera de rango → re-ancla solo ese lado */
+  if(r.long.p<S.pmin||r.long.p>S.pmax)ladderArm(r.long,r.L,'long',S.px);
+  if(r.short.p<S.pmin||r.short.p>S.pmax)ladderArm(r.short,r.L,'short',S.px);
+ }
+}
+function ladderSweep(prev,px){ /* hook de 1 línea en tick(): usa el MISMO barrido prev→px del modelo */
+ if(!ladderAnchor||!(px>0)||ladderKey!==mkt+'|'+tfLabel())return;
+ const lo=Math.min(prev,px),hi=Math.max(prev,px),now=Date.now();
+ for(const r of ladderAnchor.rows){
+  const g=r.long,s=r.short;
+  if(!g.hit&&(px<=g.p||(lo<=g.p&&g.p<=hi))){g.hit=true;g.t=now}
+  if(!s.hit&&(px>=s.p||(lo<=s.p&&s.p<=hi))){s.hit=true;s.t=now}
+ }
+}
+function renderLadderTable(){ /* tabla ANCLADA: precios fijos + ✓ dorado al cumplirse (sustituye el cálculo por S.px) */
+ if(!S)return;ensureLadder();
+ let lh='<tr><th>apal.</th><th>longs ↓</th><th>shorts ↑</th></tr>';
+ for(let k=ladderAnchor.rows.length-1;k>=0;k--){const r=ladderAnchor.rows[k];
+  lh+=`<tr><td>${r.L}x</td><td class="${r.long.hit?'hit':'dn'}">${r.long.hit?'✓ ':''}$${fmt(r.long.p)}</td><td class="${r.short.hit?'hit':'up'}">${r.short.hit?'✓ ':''}$${fmt(r.short.p)}</td></tr>`}
+ $('ladder').innerHTML=lh;
+}
+/* ============ [PARCHE-14] PATRONES AVANZADOS · CLÚSTERES DE GAPS (ADITIVO · cero daño colateral) ============
+   Motor incremental de ALTA FRECUENCIA y anti-repaint:
+   · GAP = FVG de 3 velas (imbalance: low[i] > high[i-2] o su espejo bajista) + gap de rango clásico
+     entre velas contiguas. SOLO vela CERRADA confirma un gap (jamás repinta con la vela viva).
+   · Tick de REFERENCIA = resolución del heatmap (S.step = rango del modelo / 220 bins):
+     auto-escala por mercado y temporalidad (10 ticks ≈ ventana de clúster coherente en BTC/DOGE/etc).
+   · CLÚSTER = 2+ gaps ACTIVOS cuyos bordes están a ≤ maxTicks ticks de referencia → zona fuerte.
+   · SECUENCIA = racha de gaps consecutivos en la misma dirección: dirección acumulada (Δ ticks)
+     y evolución % del tamaño (aceleración/agotamiento). Longitud mínima → confirma + alerta.
+   · VELOCIDAD DE RELLENO = duración creación → relleno TOTAL (precio cruza el borde lejano);
+     ≤ umbral(horas) = impacto RÁPIDO ⚡. Vigilancia en vivo cada 500 ms + histórico cerrado.
+   · Memoria acotada (GAP_MAX), índices por TIEMPO con búsqueda binaria (inmune a cs.shift()),
+     fusión de gaps solapados contiguos, alertas con anti-spam propio. NADA del núcleo se toca. */
+Object.assign(ALERT_CD,{gapcluster:60000,gapseq:60000,gapfast:30000}); /* anti-spam aditivo (claves nuevas) */
+const GAP_CFG={clusters:true,maxTicks:10,color:'#ff9800',seq:true,seqLen:3,fill:true,fastH:24};
+const GAP_MAX=120,GAP_MERGE_BARS=2;
+let GAPS={src:null,cursorT:0,list:[],clusters:[],runs:[],clusterSeen:new Map(),seqSeen:new Map()};
+const gapTick=()=>S&&S.step>0?S.step:Math.max(1e-8,(S?S.px:1)*1e-4);
+function gapIdx(t){const cs=S.cs;let lo=0,hi=cs.length-1,ans=-1;while(lo<=hi){const m=(lo+hi)>>1;if(cs[m].t>=t){ans=m;hi=m-1}else lo=m+1}return ans}
+function gapPre(){const h=GAP_CFG.color;return`rgba(${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)},`}
+function gapCol(a){return gapPre()+a+')'}
+function gapDur(ms){const h=ms/36e5;if(h<1)return Math.max(1,Math.round(ms/6e4))+'min';if(h<48)return h.toFixed(1)+'h';return(h/24).toFixed(1)+'d'}
+function gapAdd(g){ /* fusión de gaps solapados del mismo dir y contiguos en tiempo (cuenta como 1 evento) */
+ for(const o of GAPS.list){
+  if(o.dir===g.dir&&!o.filled&&Math.abs(g.t0-o.t0)<=GAP_MERGE_BARS*tfMs()&&g.lo<=o.hi&&g.hi>=o.lo){
+   o.lo=Math.min(o.lo,g.lo);o.hi=Math.max(o.hi,g.hi);o.size=o.hi-o.lo;o.t1=g.t0;return}}
+ GAPS.list.push(g);if(GAPS.list.length>GAP_MAX)GAPS.list.shift()}
+function gapFill(g,t){g.filled=true;g.fillT=t;g.dur=Math.max(0,t-g.t0);g.fast=g.dur<=GAP_CFG.fastH*36e5;
+ if(GAP_CFG.fill&&g.fast)pushAlert('gapfast','RELLENO RÁPIDO DE GAP ⚡',`${mkt} · ${fmt(g.lo)}–${fmt(g.hi)} · ${gapDur(g.dur)} (umbral ${GAP_CFG.fastH}h)${mode==='demo'?' · SIM':''}`,'big')}
+function gapScan(){
+ if(!S||S.cs.length<4)return;
+ if(GAPS.src!==S){GAPS.src=S;GAPS.cursorT=0;GAPS.list=[];GAPS.clusters=[];GAPS.runs=[];GAPS.clusterSeen=new Map();GAPS.seqSeen=new Map()}
+ const cs=S.cs,L=cs.length,tick=gapTick(),now=Date.now();
+ GAPS.list=GAPS.list.filter(g=>g.t0>=cs[0].t); /* poda fuera de ventana */
+ /* 1) detección incremental SOLO sobre velas cerradas (anti-repaint · O(velas nuevas)) */
+ let i=GAPS.cursorT?gapIdx(GAPS.cursorT)+1:2;if(i<2)i=2;
+ const add=(t0,dir,lo,hi)=>{if(hi-lo>=tick)gapAdd({t0,t1:t0,dir,lo,hi,size:hi-lo,scanT:t0+1,filled:false,fillT:0,dur:0,fast:false})};
+ for(;i<=L-2;i++){const a=cs[i-2],b=cs[i-1],c=cs[i];
+  if(c.l>b.h)add(c.t,1,b.h,c.l);else if(c.h<b.l)add(c.t,-1,c.h,b.l);   /* gap de rango clásico */
+  if(c.l>a.h)add(c.t,1,a.h,c.l);else if(c.h<a.l)add(c.t,-1,c.h,a.l);   /* FVG / imbalance 3 velas */
+  GAPS.cursorT=c.t}
+ /* 2) relleno: histórico cerrado con puntero monotónico + vela viva/px EN VIVO (alta frecuencia) */
+ const live=cs[L-1];
+ for(const g of GAPS.list){if(g.filled)continue;
+  let j=gapIdx(g.scanT);if(j<0)j=0;
+  for(;j<=L-2;j++){const c=cs[j];
+   if(g.dir>0?c.l<=g.lo:c.h>=g.hi){gapFill(g,c.t);break}
+   g.scanT=c.t+1}
+  if(!g.filled&&(g.dir>0?(live.l<=g.lo||S.px<=g.lo):(live.h>=g.hi||S.px>=g.hi)))gapFill(g,now)}
+ /* 3) clústeres: barrido por precio de gaps ACTIVOS a ≤ maxTicks ticks de referencia */
+ GAPS.clusters=[];
+ if(GAP_CFG.clusters){
+  const unf=GAPS.list.filter(g=>!g.filled).sort((a,b)=>a.lo-b.lo),maxD=GAP_CFG.maxTicks*tick;let cur=null;
+  for(const g of unf){
+   if(cur&&g.lo-cur.hi<=maxD){cur.hi=Math.max(cur.hi,g.hi);cur.n++}
+   else{cur={lo:g.lo,hi:g.hi,n:1};GAPS.clusters.push(cur)}}
+  GAPS.clusters=GAPS.clusters.filter(c=>c.n>=2);
+  for(const cl of GAPS.clusters){const key=Math.round(cl.lo/tick)+'|'+Math.round(cl.hi/tick)+'|'+cl.n;
+   if(!GAPS.clusterSeen.has(key)){GAPS.clusterSeen.set(key,now);
+    pushAlert('gapcluster',`CLÚSTER DE GAPS ×${cl.n}`,`${mkt} · ${tfLabel()} · ${fmt(cl.lo)}–${fmt(cl.hi)} · ${Math.round((cl.hi-cl.lo)/tick)} ticks de referencia${mode==='demo'?' · SIM':''}`,'big')}}
+  for(const[k,t]of GAPS.clusterSeen)if(now-t>6e5)GAPS.clusterSeen.delete(k)}
+ /* 4) secuencias direccionales: dirección acumulada + evolución de tamaño */
+ GAPS.runs=[];
+ if(GAP_CFG.seq){
+  const ord=GAPS.list.slice().sort((a,b)=>a.t0-b.t0);let run=null;
+  for(const g of ord){if(!run||run.dir!==g.dir){run={dir:g.dir,gs:[]};GAPS.runs.push(run)}run.gs.push(g)}
+  for(const r of GAPS.runs){r.len=r.gs.length;
+   if(r.len>=GAP_CFG.seqLen){
+    r.cum=r.gs.reduce((s,g)=>s+g.dir*g.size,0);
+    r.evo=r.gs[0].size>0?(r.gs[r.len-1].size/r.gs[0].size-1)*100:0;
+    const key=r.dir+'|'+r.gs[0].t0;
+    if(!GAPS.seqSeen.has(key)){GAPS.seqSeen.set(key,now);
+     pushAlert('gapseq',`SECUENCIA DE GAPS ${r.dir>0?'ALCISTA':'BAJISTA'} ×${r.len}`,`${mkt} · ${tfLabel()} · dirección acumulada Δ${Math.round(r.cum/tick)} ticks · tamaño ${r.evo>=0?'+':''}${r.evo.toFixed(0)}%${mode==='demo'?' · SIM':''}`,r.dir>0?'bull':'bear')}}}
+  for(const[k,t]of GAPS.seqSeen)if(now-t>36e5)GAPS.seqSeen.delete(k)}
+}
+/* [PARCHE-14] render de zonas/rectángulos de gap (BAJO las velas · dentro del clip · cero estorbo) */
+function drawGapZones(X,Y,cs,ML,MT,pw,ph){
+ if(!S||GAPS.src!==S||!(GAP_CFG.clusters||GAP_CFG.seq||GAP_CFG.fill))return;
+ const edge=ML+pw;ctx.save();
+ if(GAP_CFG.clusters)for(const cl of GAPS.clusters){
+  const y0=Y(cl.hi),y1=Y(cl.lo);if(y1<MT||y0>MT+ph)continue;
+  const h=Math.max(2,y1-y0);
+  ctx.fillStyle=gapCol(.13);ctx.fillRect(ML,y0,pw,h);
+  ctx.strokeStyle=gapCol(.6);ctx.lineWidth=1;ctx.setLineDash([5,4]);
+  ctx.strokeRect(ML+.5,y0+.5,pw-1,Math.max(1,h-1));ctx.setLineDash([])}
+ for(const g of GAPS.list){
+  const i0=gapIdx(g.t0);if(i0<0)continue;
+  const x0=Math.max(ML,X(i0)),x1=g.filled?Math.min(edge,X(gapIdx(g.fillT))):edge;
+  if(x1<=x0||x1<ML||x0>edge)continue;
+  const y0=Y(g.hi),y1=Y(g.lo);if(y1<MT||y0>MT+ph)continue;
+  const h=Math.max(1.5,y1-y0),pre=g.filled?'rgba(160,150,175,':gapPre();
+  ctx.fillStyle=pre+(g.filled?'.06)':'.10)');ctx.fillRect(x0,y0,x1-x0,h);
+  ctx.strokeStyle=pre+(g.filled?'.22)':'.45)');ctx.lineWidth=1;ctx.beginPath();
+  ctx.moveTo(x0,Math.round(y0)+.5);ctx.lineTo(x1,Math.round(y0)+.5);
+  ctx.moveTo(x0,Math.round(y1)-.5);ctx.lineTo(x1,Math.round(y1)-.5);ctx.stroke()}
+ ctx.restore();
+}
+/* [PARCHE-14] etiquetas de clúster / secuencia / velocidad de relleno (sobre señales · anti-solape) */
+function drawGapLabels(X,Y,cs,ML,MT,pw,ph){
+ if(!S||GAPS.src!==S||!(GAP_CFG.clusters||GAP_CFG.seq||GAP_CFG.fill))return;
+ const edge=ML+pw,tick=gapTick();ctx.save();ctx.font='bold 9px system-ui';ctx.textAlign='left';
+ const used=[];
+ const lab=(x,y,txt,col)=>{if(y<MT+2||y>MT+ph-13||used.some(u=>Math.abs(u-y)<11))return;
+  const tw=ctx.measureText(txt).width,lx=Math.max(ML+4,Math.min(edge-tw-10,x));used.push(y);
+  ctx.fillStyle='rgba(8,4,14,.68)';rr(lx-4,y,tw+8,12,3);ctx.fill();ctx.fillStyle=col;ctx.fillText(txt,lx,y+9)};
+ if(GAP_CFG.clusters)for(const cl of GAPS.clusters){const y=Y(cl.hi);
+  lab(ML+6,y-15,`CLÚSTER GAPS ×${cl.n} · ${Math.round((cl.hi-cl.lo)/tick)} ticks`,GAP_CFG.color)}
+ if(GAP_CFG.seq)for(const r of GAPS.runs){
+  if(r.len<GAP_CFG.seqLen)continue;
+  const col=r.dir>0?'#7ee2a0':'#ff8a8a';
+  ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=1.4;ctx.globalAlpha=.85;ctx.setLineDash([4,3]);
+  ctx.beginPath();let lx=0,ly=0;
+  r.gs.forEach((g,k)=>{const x=X(gapIdx(g.t0)),y=Y((g.lo+g.hi)/2);k?ctx.lineTo(x,y):ctx.moveTo(x,y);lx=x;ly=y;
+   ctx.fillRect(x-1.5,y-1.5,3,3)});
+  ctx.stroke();ctx.setLineDash([]);
+  ctx.beginPath();const dy=r.dir>0?-6:6;ctx.moveTo(lx,ly+dy);ctx.lineTo(lx-4,ly);ctx.lineTo(lx+4,ly);ctx.closePath();ctx.fill();
+  ctx.globalAlpha=1;
+  lab(lx+8,ly-6,`SECUENCIA ×${r.len} ${r.dir>0?'↑':'↓'} · Δ${Math.round(r.cum/tick)}t · tam ${r.evo>=0?'+':''}${r.evo.toFixed(0)}%`,col)}
+ if(GAP_CFG.fill){
+  const fills=GAPS.list.filter(g=>g.filled).sort((a,b)=>b.fillT-a.fillT).slice(0,5);
+  for(const g of fills){const x=X(gapIdx(g.fillT)),y=Y(g.dir>0?g.lo:g.hi);
+   lab(x+6,g.dir>0?y+4:y-15,(g.fast?'⚡ RÁPIDO ':'RELLENO ')+gapDur(g.dur),g.fast?'#ffd54f':'#9a8fb0')}}
+ ctx.restore();
+}
+/* [PARCHE-14] UI del panel PATRONES AVANZADOS (réplica de la captura · persistencia local) */
+function advToggle(){const p=$('advPanel'),open=p.style.display!=='block';p.style.display=open?'block':'none';$('advBtn').className=open?'on':''}
+function advSave(){try{localStorage.setItem('magnet_adv',JSON.stringify(GAP_CFG))}catch(e){}}
+function advLoad(){try{const j=JSON.parse(localStorage.getItem('magnet_adv')||'null');
+ if(j&&typeof j==='object'){for(const k of['clusters','seq','fill'])if(typeof j[k]==='boolean')GAP_CFG[k]=j[k];
+  if(isFinite(j.maxTicks))GAP_CFG.maxTicks=Math.min(1000,Math.max(1,j.maxTicks));
+  if(isFinite(j.seqLen))GAP_CFG.seqLen=Math.min(50,Math.max(2,j.seqLen));
+  if(isFinite(j.fastH))GAP_CFG.fastH=Math.min(8760,Math.max(1,j.fastH));
+  if(/^#[0-9a-fA-F]{6}$/.test(j.color||''))GAP_CFG.color=j.color}}catch(e){}
+ $('advClusters').checked=GAP_CFG.clusters;$('advTicks').value=GAP_CFG.maxTicks;$('advColor').value=GAP_CFG.color;
+ $('advSeq').checked=GAP_CFG.seq;$('advSeqLen').value=GAP_CFG.seqLen;$('advFill').checked=GAP_CFG.fill;$('advFastH').value=GAP_CFG.fastH}
+function advWire(){
+ const num=(el,min,max,def)=>{const v=parseFloat(el.value);return isFinite(v)?Math.min(max,Math.max(min,Math.round(v))):def};
+ $('advClusters').onchange=e=>{GAP_CFG.clusters=e.target.checked;advSave();gapScan()};
+ $('advTicks').onchange=e=>{GAP_CFG.maxTicks=num(e.target,1,1000,10);e.target.value=GAP_CFG.maxTicks;advSave();gapScan()};
+ $('advColor').oninput=e=>{if(/^#[0-9a-fA-F]{6}$/.test(e.target.value)){GAP_CFG.color=e.target.value;advSave()}};
+ $('advSeq').onchange=e=>{GAP_CFG.seq=e.target.checked;advSave();gapScan()};
+ $('advSeqLen').onchange=e=>{GAP_CFG.seqLen=num(e.target,2,50,3);e.target.value=GAP_CFG.seqLen;advSave();gapScan()};
+ $('advFill').onchange=e=>{GAP_CFG.fill=e.target.checked;advSave();gapScan()};
+ $('advFastH').onchange=e=>{GAP_CFG.fastH=num(e.target,1,8760,24);e.target.value=GAP_CFG.fastH;advSave();gapScan()};
+}
+advLoad();advWire();
+setInterval(()=>{if(S)gapScan()},500); /* [PARCHE-14] motor de gaps · timer PROPIO (no toca los existentes) */
+/* ============ [PARCHE-15] HEATMAP: VISIBILIDAD + INTENSIDAD BOOKMAP (ADITIVO · cero daño colateral) ============
+   · Botón HEATMAP: oculta/muestra SOLO la capa raster del mapa de calor (drawImage del offscreen).
+     Modelo, velas, magnet, rangos, señales, gaps, crosshair y navegación quedan 100% intactos.
+   · Slider INTENSIDAD (0–300%): multiplica el valor normalizado ANTES del gamma .45 (igual que Bookmap).
+     100% = salida píxel a píxel IDÉNTICA a la original (invariancia verificada). Persistencia local propia. */
+let showHeatmap=true,hmIntensity=1;
+function hmToggle(){showHeatmap=!showHeatmap;$('hmBtn').className=showHeatmap?'on':'';$('hmVal').style.opacity=showHeatmap?'1':'.45';hmSave()}
+function hmSet(v){v=Math.min(300,Math.max(0,v));hmIntensity=v/100;$('hmVal').textContent=Math.round(v)+'%';hmSave()}
+function hmSave(){try{localStorage.setItem('magnet_hm',JSON.stringify({show:showHeatmap,int:hmIntensity}))}catch(e){}}
+function hmLoad(){try{const j=JSON.parse(localStorage.getItem('magnet_hm')||'null');
+ if(j&&typeof j==='object'){if(typeof j.show==='boolean')showHeatmap=j.show;
+  if(isFinite(j.int))hmIntensity=Math.min(3,Math.max(0,j.int))}}catch(e){}
+ $('hmBtn').className=showHeatmap?'on':'';$('hmVal').style.opacity=showHeatmap?'1':'.45';
+ $('hmRange').value=Math.round(hmIntensity*100);$('hmVal').textContent=Math.round(hmIntensity*100)+'%'}
+function hmWire(){$('hmRange').oninput=e=>hmSet(+e.target.value);
+ $('hmRange').ondblclick=()=>{$('hmRange').value=100;hmSet(100)}}
+hmLoad();hmWire();
+/* ============ [PARCHE-16] BIGTRADERS: TAMAÑO ELEGIBLE + LÍNEA DEL PUNTO EXACTO (ADITIVO · cero daño colateral) ============
+   · Único toque al núcleo: BIG_USD pasa de const a let (valor por defecto 50000 intacto). TODO lo demás
+     conserva su lógica/estructura: modelo, magnet, rangos, gaps, walls, LARGE_USD, navegación, timers.
+   · Selector BIGTRADERS ≥ (presets 10K…100M) + casilla USD libre (1.000…1.000.000.000) → umbral EN VIVO
+     con persistencia local propia (magnet_big). Al cambiarlo, bigEvents se RE-DERIVA del buffer total
+     liqBuf (capturado con 1 línea aditiva en realLiq) → rombos + líneas reflejan el nuevo tamaño AL
+     INSTANTE sobre los eventos recientes, sin esperar liquidaciones nuevas. Alertas: solo eventos nuevos.
+   · drawBigLines: línea horizontal en el precio EXACTO de cada liquidación ≥ umbral, desde la vela del
+     evento hasta el eje, con punto de origen + etiqueta ⚡ $tamaño @ precio (anti-solape · fade 10 min ·
+     bajo las velas · dentro del clip: cero estorbo a paneo/zoom/crosshair). Hook de 1 línea en draw().
+   · DEMO: generador PROPIO de ballenas SIM (timer independiente con guardia de modo) para verificar el
+     umbral elegido al instante; no toca stopDemo ni los timers existentes. En LIVE/REST no hace nada. */
+const BIG_PRESETS=[10000,25000,50000,100000,250000,500000,1e6,5e6,1e7,25e6,50e6,100e6];
+const BIG_MIN=1000,BIG_MAX=1e9,LIQ_BUF_MAX=400;
+let liqBuf=[];
+function bigRebuild(){bigEvents=liqBuf.filter(e=>e.usd>=BIG_USD).slice(-40)}
+function bigSync(){
+ let match='custom';for(const v of BIG_PRESETS)if(v===BIG_USD)match=String(v);
+ $('bigSel').value=match;$('bigUsd').value=BIG_USD;$('bigFoot').textContent=fmtMoney(BIG_USD);
+}
+function bigSet(v){
+ v=Math.round(+v);if(!isFinite(v))v=50000;
+ BIG_USD=Math.min(BIG_MAX,Math.max(BIG_MIN,v));
+ bigRebuild();bigSync();
+ try{localStorage.setItem('magnet_big',String(BIG_USD))}catch(e){}
+}
+function bigLoad(){try{const v=+localStorage.getItem('magnet_big');if(isFinite(v)&&v>=BIG_MIN)BIG_USD=Math.min(BIG_MAX,Math.round(v))}catch(e){}}
+function bigWire(){
+ const sel=$('bigSel');
+ for(const v of BIG_PRESETS){const o=document.createElement('option');o.value=v;o.textContent='$'+fmtMoney(v);sel.appendChild(o)}
+ const oc=document.createElement('option');oc.value='custom';oc.textContent='PERSONALIZADO…';sel.appendChild(oc);
+ sel.onchange=e=>{if(e.target.value==='custom'){$('bigUsd').focus();$('bigUsd').select()}else bigSet(+e.target.value)};
+ $('bigUsd').onchange=e=>bigSet(e.target.value);
+ $('bigUsd').onkeydown=e=>{if(e.key==='Enter'){bigSet(e.target.value);e.target.blur()}};
+}
+function drawBigLines(X,Y,cs,ML,MT,pw,ph){
+ if(!showSignals||!S||!bigEvents.length)return;
+ const now=Date.now(),edge=ML+pw;
+ ctx.save();ctx.font='bold 9px system-ui';
+ const idx=t=>{let i=cs.length-1;while(i>0&&cs[i].t>t)i--;return i};
+ const used=[];let labels=0;
+ for(let k=bigEvents.length-1;k>=0;k--){const e=bigEvents[k];
+  if(e.t>rpCut())continue; /* [PARCHE-20] jamás eventos futuros durante replay */
+  if(e.usd<BIG_USD)continue;
+  const age=now-e.t;if(age>600000)continue;
+  const y=Y(e.p);if(y<MT+2||y>MT+ph-2)continue;
+  const x=Math.max(ML,Math.min(edge,X(idx(e.t))));
+  const col=e.side==='long'?'#ff5d5d':'#5dffb0',a=Math.max(.2,1-age/600000);
+  /* línea del precio EXACTO de liquidación: vela del evento → eje (punteada, color del lado) */
+  ctx.globalAlpha=.55*a;ctx.strokeStyle=col;ctx.lineWidth=1;ctx.setLineDash([6,4]);
+  ctx.beginPath();ctx.moveTo(x,Math.round(y)+.5);ctx.lineTo(edge,Math.round(y)+.5);ctx.stroke();ctx.setLineDash([]);
+  /* punto EXACTO donde ocurrió la liquidación */
+  ctx.globalAlpha=.9*a;ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,2,0,7);ctx.fill();
+  if(labels<4&&age<120000&&!used.some(u=>Math.abs(u-y)<12)){used.push(y);labels++;
+   const txt='⚡ LIQ BIGTRADER $'+fmtMoney(e.usd)+' @ '+fmt(e.p),tw=ctx.measureText(txt).width;
+   const lx=Math.max(ML+4,Math.min(edge-tw-10,x+8)),ly=y-14<MT+2?y+4:y-14;
+   ctx.fillStyle='rgba(8,4,14,.7)';rr(lx-4,ly,tw+8,12,3);ctx.fill();
+   ctx.fillStyle='#ffd9a8';ctx.textAlign='left';ctx.fillText(txt,lx,ly+9)}
+  ctx.globalAlpha=1}
+ ctx.restore();
+}
+bigLoad();bigWire();bigSync();
+setInterval(()=>{ /* ballena SIM solo DEMO · timer PROPIO con guardia de modo (no toca stopDemo) */
+ if(mode!=='demo'||!S||fetching)return;
+ if(Math.random()<.35)return;
+ const side=Math.random()<.5?'long':'short',usd=BIG_USD*(0.3+Math.random()*3.7);
+ const p=S.px*(1+(side==='long'?-1:1)*(.002+Math.random()*.01));
+ realLiq(side,p,usd/p,true);
+},8000);
+/* ============ [PARCHE-17] UNIVERSO COMPLETO DE CRIPTOMONEDAS (ADITIVO · cero daño colateral) ============
+   · MARKETS/BASEPX originales INTACTOS: los 11 accesos rápidos, openAll() y el arranque por defecto (BTC)
+     conservan su lógica EXACTA. DYN es un registro dinámico ticker→símbolo USDT y symOf(m) el ÚNICO cambio
+     en los 5 puntos de consumo (connectWS · restPoll · restDepth×2 · tryReal). fetchHistory YA prueba
+     bfut→bspot→bybit en cascada: un par listado solo en Bybit se resuelve solo, sin tocar el flujo.
+   · Selector PAR: buscador con autocompletado (datalist nativo) + desplegable con TODO el universo USDT
+     ordenado por volumen 24 h (Binance Futures → Bybit linear → Binance Spot) + ⟳ recargar.
+   · Ticker libre: se acepta cualquier ticker válido aunque no esté en la lista → intento EN VIVO con la
+     misma cascada; si no existe o la red lo bloquea → DEMO etiquetado (comportamiento original).
+   · BASEPX solo se SIEMBRA para tickers NUEVOS (los 11 originales jamás se tocan) → DEMO a escala real.
+   · fmt: precisión adaptativa EXCLUSIVA para p<0.01 (PEPE/SHIB…); ≥0.01 salida idéntica a la original. */
+function coinNorm(s){s=String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(s.endsWith('USDT')&&s.length>5)s=s.slice(0,-4);return s}
+function coinSync(){const sel=$('coinSel');if(!sel)return;
+ if(mkt&&!Array.from(sel.options).some(o=>o.value===mkt)){const o=document.createElement('option');o.value=mkt;o.textContent=mkt+' · (par directo)';sel.prepend(o)}
+ sel.value=mkt;pairSync()/* [PARCHE-18] espejo del desplegable PARES */}
+function coinFill(){
+ const sel=$('coinSel'),dl=$('coinList');sel.innerHTML='';dl.innerHTML='';
+ const g1=document.createElement('optgroup');g1.label='⚡ ACCESOS RÁPIDOS';
+ for(const m in MARKETS){const o=document.createElement('option');o.value=m;o.textContent=m+(MARKETS[m]?' · '+MARKETS[m]:' · DEMO');g1.appendChild(o)}
+ sel.appendChild(g1);
+ if(UNI.length){
+  const g2=document.createElement('optgroup');g2.label='UNIVERSO USDT · volumen 24 h ↓';
+  const f1=document.createDocumentFragment(),f2=document.createDocumentFragment();
+  for(const u of UNI){
+   const d=document.createElement('option');d.value=u.m;d.label=u.sym+' · $'+fmtMoney(u.vol);f2.appendChild(d);
+   if(u.m in MARKETS)continue;
+   const o=document.createElement('option');o.value=u.m;o.textContent=u.m+' · '+u.sym+' · $'+fmtMoney(u.vol);f1.appendChild(o)}
+  g2.appendChild(f1);sel.appendChild(g2);dl.appendChild(f2)}
+ coinSync();
+ $('coinCount').textContent=UNI.length?UNI.length+' pares · '+uniSrc:'universo no disponible · ⟳';
+ pairFill();/* [PARCHE-18] puebla el desplegable PARES con el MISMO universo (una pasada por carga) */
+}
+function coinSet(m){
+ m=coinNorm(m);if(!m)return;
+ if(!(m in MARKETS)&&!(m in DYN)){
+  if(!/^[A-Z0-9]{2,20}$/.test(m)){toast('Ticker inválido: '+m);return}
+  DYN[m]=m+'USDT';
+  if(UNI.length&&!UNI.some(u=>u.m===m))toast('⚠ '+m+' no está en el universo USDT cargado · se intentará igualmente (DEMO si no existe)')}
+ const u=UNI.find(x=>x.m===m);if(u&&u.px>0&&!(m in BASEPX))BASEPX[m]=u.px;
+ if(m===mkt){coinSync();return}
+ mkt=m;switchAll();
+}
+function coinGo(){const v=coinNorm($('coinSearch').value);if(!v){toast('Escribe un ticker: BTC, PEPE, WIF, ARB…');return}coinSet(v);$('coinSearch').value=''}
+function coinWire(){
+ $('coinSel').onchange=e=>{if(e.target.value)coinSet(e.target.value)};
+ const inp=$('coinSearch');
+ inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();coinGo()}else if(e.key==='Escape'){inp.value='';inp.blur()}};
+ inp.onchange=()=>{const v=coinNorm(inp.value);if(v&&(v in MARKETS||UNI.some(u=>u.m===v))){coinSet(v);inp.value=''}};
+ $('coinGo').onclick=coinGo;
+ $('coinReload').onclick=()=>loadUniverse();
+}
+async function loadUniverse(){
+ if(uniLoading)return;uniLoading=true;
+ const btn=$('coinReload');btn.textContent='…';$('coinCount').textContent='cargando universo…';
+ const cut=ms=>{const c=new AbortController();setTimeout(()=>c.abort(),ms);return c.signal};
+ const RX=/^[A-Z0-9]{2,20}USDT$/;
+ const add=(list,src)=>{const seen=new Set();UNI=[];
+  list.sort((a,b)=>b.vol-a.vol||a.m.localeCompare(b.m));
+  for(const u of list){if(seen.has(u.m))continue;seen.add(u.m);UNI.push(u);
+   if(!(u.m in DYN))DYN[u.m]=u.sym;
+   if(!(u.m in BASEPX)&&u.px>0)BASEPX[u.m]=u.px}
+  uniSrc=src};
+ let ok=false;
+ try{ /* 1) Binance Futures USDⓈ-M · perpetuos USDT */
+  const r=await fetch('https://fapi.binance.com/fapi/v1/ticker/24hr',{signal:cut(9000)});
+  if(r.ok){const j=await r.json();
+   const list=(Array.isArray(j)?j:[]).filter(x=>RX.test(x.symbol)).map(x=>({m:x.symbol.slice(0,-4),sym:x.symbol,px:+x.lastPrice,vol:+x.quoteVolume||0}));
+   if(list.length>20){add(list,'Binance Futures');ok=true}}
+ }catch(e){}
+ if(!ok)try{ /* 2) Bybit linear USDT */
+  const r=await fetch('https://api.bybit.com/v5/market/tickers?category=linear',{signal:cut(9000)});
+  if(r.ok){const j=await r.json();const arr=(j.result&&j.result.list)||[];
+   const list=arr.filter(x=>RX.test(x.symbol)).map(x=>({m:x.symbol.slice(0,-4),sym:x.symbol,px:+x.lastPrice,vol:+x.turnover24h||0}));
+   if(list.length>20){add(list,'Bybit Linear');ok=true}}
+ }catch(e){}
+ if(!ok)try{ /* 3) Binance Spot USDT (sin tokens apalancados UP/DOWN/BULL/BEAR) */
+  const r=await fetch('https://api.binance.com/api/v3/ticker/24hr',{signal:cut(12000)});
+  if(r.ok){const j=await r.json();
+   const list=(Array.isArray(j)?j:[]).filter(x=>RX.test(x.symbol)&&!/(UP|DOWN|BULL|BEAR)USDT$/.test(x.symbol)).map(x=>({m:x.symbol.slice(0,-4),sym:x.symbol,px:+x.lastPrice,vol:+x.quoteVolume||0}));
+   if(list.length>20){add(list,'Binance Spot');ok=true}}
+ }catch(e){}
+ uniLoading=false;btn.textContent='⟳';
+ coinFill();
+ /* re-escala SOLO el DEMO de un par DINÁMICO recién sembrado (jamás los 11 clásicos ni LIVE/REST) */
+ if(ok&&mode==='demo'&&!fetching&&(mkt in DYN)&&!(mkt in MARKETS))startDemo();
+ if(!ok&&!UNI.length)setTimeout(()=>{if(!UNI.length&&!uniLoading)loadUniverse()},60000);
+}
+coinWire();coinFill();loadUniverse();
+/* ============ [PARCHE-18] HARMONICPATTERNS · DESPLEGABLE PARES + DESPLEGABLE TEMPORALIDADES (ADITIVO · cero daño colateral) ============
+   · pairSel: TODOS los pares USDT del universo (UNI ya cargado por PARCHE-17 · orden volumen 24 h ↓),
+     insertado JUSTO ANTES del combobox PAR (coinSel). Reutiliza coinSet/coinNorm/symOf: misma cascada
+     live→demo, mismos DYN/BASEPX, mismo switchAll(). Se re-puebla SOLO cuando coinFill recibe universo
+     (DocumentFragment · O(n) una vez por carga · jamás bloquea el hilo de render ni los timers).
+   · tfSel: TODAS las temporalidades reales de UNITS en optgroups ordenados SEG→MIN→HORA→DÍA→SEM→MES→AÑO
+     (réplica ordenada de la captura 1). Cambio → switchAll() original; strip, tfChip y URL quedan
+     sincronizados en ambos sentidos vía ui()→tfSync() (hook de 1 línea).
+   · Espejos: pairSync() dentro de coinSync() (1 línea) · tfSync() dentro de ui() (1 línea).
+     NINGUNA otra función, timer, modelo, magnet, rangos, señales, gaps o navegación se toca. */
+function pairSync(){const sel=$('pairSel');if(!sel)return;
+ if(mkt&&!Array.from(sel.options).some(o=>o.value===mkt)){const o=document.createElement('option');o.value=mkt;o.textContent=mkt+' - '+(symOf(mkt)||'DEMO');sel.prepend(o)}
+ sel.value=mkt}
+function pairFill(){
+ const sel=$('pairSel');if(!sel)return;sel.innerHTML='';
+ const g=document.createElement('optgroup');
+ if(UNI.length){g.label='TODOS LOS PARES USDT · volumen 24 h ↓ ('+UNI.length+')';
+  const f=document.createDocumentFragment();
+  for(const u of UNI){const o=document.createElement('option');o.value=u.m;o.textContent=u.m+' - '+u.sym;f.appendChild(o)}
+  g.appendChild(f)}
+ else{g.label='PARES · universo cargando…';
+  for(const m in MARKETS){if(!MARKETS[m])continue;const o=document.createElement('option');o.value=m;o.textContent=m+' - '+MARKETS[m];g.appendChild(o)}}
+ sel.appendChild(g);pairSync()}
+function pairWire(){$('pairSel').onchange=e=>{if(e.target.value)coinSet(e.target.value)}}
+function tfSync(){const sel=$('tfSel');if(sel)sel.value=tfLabel()}
+function tfFill(){
+ const sel=$('tfSel');if(!sel)return;sel.innerHTML='';
+ for(const u in UNITS){const g=document.createElement('optgroup');g.label=UNITS[u].lbl;
+  for(const n of UNITS[u].vals){const o=document.createElement('option');o.value=n+u;o.textContent=n+' '+UNITS[u].lbl.toLowerCase();g.appendChild(o)}
+  sel.appendChild(g)}
+ tfSync()}
+function tfWire(){$('tfSel').onchange=e=>{
+ const t=String(e.target.value).match(/^(\d+)(s|m|h|d|w|M|y)$/);
+ if(t&&UNITS[t[2]]&&UNITS[t[2]].vals.includes(+t[1])){tf={unit:t[2],n:+t[1]};switchAll()}
+ else tfSync()}}
+pairWire();tfFill();tfWire();
+/* ============ [PARCHE-19] CABECERA COMPACTA (RÉPLICA CAPTURA 2) + READAPTACIÓN INMEDIATA DEL GRÁFICO (ADITIVO · cero daño colateral) ============
+   · SOLO OCULTAR por CSS id-scoped (#lblMarket #mkts #coinSel #coinCount #fsHead #row3): los nodos,
+     sus handlers y ui()/buildStrip()/coinFill()/coinSync()/bigSync()/tfSync() siguen vivos y
+     sincronizados exactamente igual (los controles visibles pairSel/tfSel/bigSel son los MISMOS
+     de siempre, jamás duplicados ni sustituidos). Cero lógica alterada, cero estructura corrompida.
+   · Reubicación DOM de 7 nodos con insertBefore (sigBtn+advBtn → fila 1 antes del chip ·
+     tfChip+tfSel+ladBtn+lblBig+bigSel → fila 2 antes de OPEN THEM ALL): conserva listeners,
+     onclick inline y clases .on; ningún innerHTML se regenera, ningún handler se re-asigna.
+   · GRÁFICO: el layout flex (header flex-shrink:0 + main flex:1) entrega al canvas TODO el alto
+     liberado por la cabecera de 2 filas; draw() ya recalcula W/H y backing-store cada frame, y este
+     ResizeObserver PROPIO fuerza un draw() INMEDIATO en cada cambio de tamaño real (ventana, wrap
+     de filas, pantalla completa) sin esperar el throttle de 33 ms del rAF, que se mantiene intacto.
+     Cero timers nuevos, cero hilos bloqueados, cero daño colateral. */
+(function(){
+ const r1=$('row1'),r2=$('row2'),chip=$('chip'),oa=$('openAllBtn');
+ r1.insertBefore($('sigBtn'),chip);r1.insertBefore($('advBtn'),chip);
+ for(const id of['tfChip','tfSel','ladBtn','lblBig','bigSel'])r2.insertBefore($(id),oa);
+})();
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{if(S)draw()}).observe($('chartWrap'));
+/* ============ FLUJO (INTACTO) ============ */
+async function tryReal(){
+ const mySeq=seq,sym=symOf(mkt); /* [PARCHE-17] symOf · cualquier cripto del universo */
+ if(!sym){demoReason='SILVER no listado en exchanges crypto';return}
+ fetching=true;progressMsg='';
+ try{const H=await fetchHistory(sym,tf.unit,tf.n);
+  if(mySeq!==seq||RP.on)return; /* [PARCHE-20] jamás sustituir el modelo durante replay (paridad TF·PRO) */
+  stopDemo();S=buildHistory(H.cs);baseCache=H.base;curPlan=H.plan;curSrc=H.src;
+  events=[];feed=[];liqCount=0;bucketVol=0;liveBase=null;
+  resetSignals(); /* [PARCHE-12] */
+  mode='live';fails=0;srcIdx=0;lastRefresh=Date.now();needRefresh=false;demoReason='';
+  connectWS();
+ }catch(e){if(mySeq!==seq)return;
+  if(e&&e.code==='SHORT')toast(`Historial insuficiente para ${tfLabel()} — ${mkt} tiene menos años de datos`);
+  demoReason='exchanges no accesibles (región/red)';retryAt=Date.now()+60000;
+ }finally{if(mySeq===seq)fetching=false}
+}
+function switchAll(){if(RP.on)rpExit(true);seq++;ui();startDemo();demoReason='';retryAt=Date.now()+60000;tryReal()}
+/* ============ INDICADORES (rating INTACTO · magnet: solo chance parcheada) ============ */
+function emaSeries(a,n){const k=2/(n+1);let e=a[0];return a.map((v,i)=>e=i?v*k+e*(1-k):v)}
+function rsi(c,n=14){let g=0,l=0;for(let i=1;i<=n;i++){const d=c[i]-c[i-1];d>0?g+=d:l-=d}g/=n;l/=n;
+ for(let i=n+1;i<c.length;i++){const d=c[i]-c[i-1];g=(g*(n-1)+Math.max(d,0))/n;l=(l*(n-1)+Math.max(-d,0))/n}
+ return l===0?100:100-100/(1+g/l)}
+function calcRating(){const c=S.cs.map(x=>x.c);if(c.length<30)return null;const last=c[c.length-1];
+ const e20=emaSeries(c,20).pop(),e50=emaSeries(c,Math.min(50,c.length-1)).pop(),e200=emaSeries(c,Math.min(200,c.length-1)).pop();
+ const m12=emaSeries(c,12),m26=emaSeries(c,26),macd=c.map((_,i)=>m12[i]-m26[i]);
+ const hist=macd[macd.length-1]-emaSeries(macd,9).pop(),r=rsi(c,Math.min(14,c.length-2));
+ const s=(r>55?1:r<45?-1:0)+(e20>e50?1:-1)+(last>e200?1:-1)+(hist>0?1:-1);
+ return{lbl:s>=3?'COMPRA FUERTE':s>=1?'COMPRA':s===0?'NEUTRAL':s>=-2?'VENTA':'VENTA FUERTE',
+  col:s>0?'#1e3a24;color:#7ee2a0':s<0?'#3a1e1e;color:#ff9a9a':'#2a2a35;color:#cfcfe0',r}}
+/* [PARCHE-7] volatilidad realizada de la ventana visible (σ_vela·√N) · helper PURO, no muta estado */
+function windowVol(){
+ const c=S.cs.map(x=>x.c);if(c.length<8)return .02;
+ let s=0,s2=0;const n=c.length-1;
+ for(let i=1;i<c.length;i++){const r=Math.log(c[i]/c[i-1]);s+=r;s2+=r*r}
+ const m=s/n,v=Math.max(1e-10,s2/n-m*m);
+ return Math.max(.004,Math.sqrt(v)*Math.sqrt(c.length));
+}
+function calcMagnet(){
+ const a=S.act,px=S.px;let bb=-1,bs=-1;
+ for(let b=0;b<BINS;b++){const bp=S.pmin+(b+.5)*S.step,d=Math.abs(bp-px)/px;
+  if(d<.08&&d>.001){const sc=a[b]*Math.exp(-d/.03);if(sc>bs){bs=sc;bb=b}}}
+ if(bb<0)return null;
+ const th=a[bb]*.5;let lo=bb,hi=bb;
+ while(lo>0&&a[lo-1]>th)lo--;while(hi<BINS-1&&a[hi+1]>th)hi++;
+ const p=S.pmin+(bb+.5)*S.step,dist=Math.abs(p-px)/px;
+ /* [PARCHE-7] chance = distancia normalizada por volatilidad + masa del cluster (paridad con la casa) */
+ const vol=windowVol();
+ let near=0;for(let b=0;b<BINS;b++){const bp=S.pmin+(b+.5)*S.step;if(Math.abs(bp-px)/px<.08)near+=a[b]}
+ near=near||1;let cl=0;for(let b=lo;b<=hi;b++)cl+=a[b];
+ const gate=.8+.2*Math.min(1,(cl/near)/.25);
+ const chance=Math.min(95,Math.max(5,100*gate*Math.exp(-dist/(vol*MAG_KVOL))));
+ return{p,lo:S.pmin+lo*S.step,hi:S.pmin+(hi+1)*S.step,chance,dist,up:p>px};
+}
+function fmt(p){return p>=1000?p.toLocaleString('en-US',{maximumFractionDigits:0}):p>=1?p.toFixed(2):p>=.01?p.toFixed(5):p>0?p.toFixed(Math.min(12,Math.max(6,2-Math.floor(Math.log10(p))))):p.toFixed(5)} /* [PARCHE-17] precisión adaptativa SOLO p<0.01 (micro-precio) · ≥0.01 IDÉNTICO al original */
+function fmtT(t){const d=new Date(t);
+ if(tf.unit==='s')return d.toLocaleTimeString('es-ES',{hour12:false});
+ if(tf.unit==='m'||tf.unit==='h')return`${d.getDate()}/${d.getMonth()+1} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
+ if(tf.unit==='M'||tf.unit==='y')return`${d.getUTCMonth()+1}/${d.getUTCFullYear()}`;
+ return`${d.getDate()}/${d.getMonth()+1}/${String(d.getFullYear()).slice(2)}`}
+function zoneNotional(lo,hi){if(!S)return 0;let s=0;const b0=Math.max(0,binOf(lo)),b1=Math.min(BINS-1,binOf(hi));
+ for(let b=b0;b<=b1;b++)s+=S.act[b];return s*S.px}
+function fmtMoney(v){return v>=1e9?(v/1e9).toFixed(1)+'B':v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(1)+'K':v.toFixed(0)}
+function updatePanels(){
+ if(!S)return;
+ $('magnet').parentElement.style.display='';
+ M=calcMagnet();
+ if(M){$('magnet').textContent=fmt(M.p);
+  $('magNote').textContent='$'+fmtMoney(zoneNotional(M.lo,M.hi));
+  $('magDir').textContent=(M.up?'▲':'▼')+' '+(M.dist*100).toFixed(2)+'%';
+  $('chance').textContent=Math.round(M.chance)+'%';$('gaugeBar').style.width=M.chance+'%'}
+ else{$('magnet').textContent='—';$('magNote').textContent='—';$('magDir').textContent=''}
+ renderLadderTable(); /* [PARCHE-13] tabla ANCLADA: precios fijos + ✓ dorado al cumplirse (ya no recalcula con S.px) */
+ $('liqN').textContent=liqCount;$('liqMode').textContent=mode==='demo'?'(SIM)':(curSrc==='bspot'?'(no disp. spot)':'REALES');
+ if(feed.length)$('feed').innerHTML=feed.map(f=>`<div class="fr"><span>${new Date(f.t).toLocaleTimeString('es-ES',{hour12:false})}</span><b class="${f.side}">${f.side==='long'?'LONG':'SHORT'}</b><span>${f.sim?'~':''}${f.q<1?f.q.toFixed(3):f.q.toFixed(2)}</span><span>@ $${fmt(f.p)}</span></div>`).join('');
+ if(++ratingTick%10===0){const rt=calcRating();if(rt){$('rating').textContent=rt.lbl;$('rating').style.cssText='background:'+rt.col;$('rsiTxt').textContent='RSI: '+rt.r.toFixed(1)}}
+}
+function updateChip(){
+ if(RP.on){const c=$('chip');c.textContent=RP.pick?'✂ ELIGE VELA':'● REPLAY · '+(RP.cur+1)+'/'+(S_live?S_live.cs.length:0);c.className='warn';$('age').textContent='';return} /* [PARCHE-20] paridad topTicker REPLAY TF·PRO */
+ const c=$('chip');
+ if(fetching){c.textContent='CARGANDO… '+progressMsg;c.className='warn'}
+ else if(mode==='live'&&Date.now()-lastTick<15000){c.textContent=`● EN VIVO · ${rate} ticks/s`;c.className='live'}
+ else if(mode==='live'){c.textContent='RECONECTANDO…';c.className='warn'}
+ else if(mode==='rest'){c.textContent='⚠ RESPALDO REST · 15 s';c.className='warn'}
+ else{c.textContent='DEMO · '+(demoReason||'conectando datos reales…');c.className='warn'}
+ $('age').textContent=lastTick&&mode!=='demo'?'últ. tick '+((Date.now()-lastTick)/1000).toFixed(1)+' s':'';
+}
+/* ============ RENDER INSTITUCIONAL (INTACTO · PARCHE-8 magnet + PARCHE-9 líneas/paneo) ============ */
+const cv=$('cv'),ctx=cv.getContext('2d'),off=document.createElement('canvas'),octx=off.getContext('2d');
+let GM={ML:8,MR:118,MT:8,MB:22};
+const DEFN=140;
+const view={n:DEFN,off:0,yAuto:true,yLo:0,yHi:1};
+function margins(){const W=cv.clientWidth;return{ML:8,MR:W<700?92:118,MT:8,MB:22}}
+function shiftBars(){return Math.max(3,Math.round(view.n*.08))}
+function resetView(){view.n=DEFN;view.off=0;view.yAuto=true}
+function ensureManual(){if(view.yAuto)view.yAuto=false}
+function zoomY(f,anchor){const a=anchor==null?(view.yLo+view.yHi)/2:anchor;view.yLo=a-(a-view.yLo)*f;view.yHi=a+(view.yHi-a)*f}
+function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x||1)));const d=x/p;return(d>=5?5:d>=2?2:1)*p}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function palColor(t){const A=PALS[pal];t=Math.min(1,Math.max(0,t));const x=t*(A.length-1),i=Math.floor(x),f=x-i,a=A[i],b=A[Math.min(i+1,A.length-1)];
+ return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]}
+function clusters(){const a=S.act;let mx=0;for(let b=0;b<BINS;b++)if(a[b]>mx)mx=a[b];mx=mx||1;const out=[];
+ for(let b=2;b<BINS-2;b++){if(a[b]>mx*.22&&a[b]>=a[b-1]&&a[b]>=a[b+1]&&a[b]>a[b-2]&&a[b]>a[b+2]){
+  let lo=b,hi=b;while(lo>0&&a[lo-1]>a[b]*.5)lo--;while(hi<BINS-1&&a[hi+1]>a[b]*.5)hi++;
+  let s=0;for(let k=lo;k<=hi;k++)s+=a[k];out.push({p:S.pmin+(b+.5)*S.step,v:s*S.px})}}
+ out.sort((x,y)=>y.v-x.v);return out.slice(0,8)}
+let lastDraw=0,goLiveShown=false;
+function frame(ts){if(S&&ts-lastDraw>33){lastDraw=ts;draw();
+ /* [PARCHE-9] el EN VIVO ahora detecta también paneo negativo (libertad total izquierda) */
+ const need=Math.abs(view.off)>.5||!view.yAuto||Math.abs(view.n-DEFN)>1;
+ if(need!==goLiveShown){goLiveShown=need;$('goLive').style.display=need?'block':'none'}}
+ requestAnimationFrame(frame)}
+function draw(){
+ const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+ if(W<10||H<10)return;
+ if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ GM=margins();const{ML,MR,MT,MB}=GM,pw=W-ML-MR,ph=H-MT-MB;
+ const{cs,pmin,pmax,px}=S,cols=S.cols.concat([S.act]),L=cs.length;
+ view.n=Math.max(15,Math.min(600,view.n));
+ /* [PARCHE-9] clamp ampliado: permite view.off negativo → paneo libre hacia la IZQUIERDA */
+ view.off=Math.max(-view.n,Math.min(L-3,view.off));
+ const n=view.n,sh=shiftBars(),xr=L-1-view.off+sh,bw=pw/n;
+ const X=i=>ML+pw*(1-(xr-i)/n);
+ let vLo,vHi;
+ if(view.yAuto){let lo=Infinity,hi=-Infinity;const i0=Math.max(0,Math.floor(xr-n)),i1=Math.min(L-1,Math.ceil(xr));
+  for(let i=i0;i<=i1;i++){if(cs[i].l<lo)lo=cs[i].l;if(cs[i].h>hi)hi=cs[i].h}
+  if(!isFinite(lo)){lo=pmin;hi=pmax}
+  lo=Math.min(lo,px);hi=Math.max(hi,px);
+  const pad=(hi-lo)*.12||px*.01;vLo=lo-pad;vHi=hi+pad;view.yLo=vLo;view.yHi=vHi}
+ else{vLo=view.yLo;vHi=view.yHi}
+ const Y=p=>MT+(vHi-p)/(vHi-vLo)*ph;
+ /* [PARCHE-15] raster del heatmap SOLO si visible · intensidad multiplica antes del gamma (100% = original) */
+ if(showHeatmap){
+  let max=0;for(const col of cols)for(let b=0;b<BINS;b++)if(col[b]>max)max=col[b];max=max||1;
+  if(off.width!==L||off.height!==BINS){off.width=L;off.height=BINS}
+  const img=octx.createImageData(L,BINS);
+  for(let x=0;x<L;x++)for(let y=0;y<BINS;y++){
+   const[r,g,b]=palColor(Math.pow(Math.min(1,cols[x][BINS-1-y]/max*hmIntensity),.45)),o=(y*L+x)*4;
+   img.data[o]=r;img.data[o+1]=g;img.data[o+2]=b;img.data[o+3]=255}
+  octx.putImageData(img,0,0);
+ }
+ ctx.fillStyle='#06030c';ctx.fillRect(0,0,W,H);
+ ctx.save();ctx.beginPath();ctx.rect(ML,MT,pw,ph);ctx.clip();
+ ctx.imageSmoothingEnabled=true;
+ if(showHeatmap)ctx.drawImage(off,X(0)-bw/2,Y(pmax),L*bw,Y(pmin)-Y(pmax)); /* [PARCHE-15] capa heatmap conmutable */
+ drawWalls(Y,ML,MT,pw,ph); /* [PARCHE-12] muros translúcidos bajo las velas */
+ drawGapZones(X,Y,cs,ML,MT,pw,ph); /* [PARCHE-14] zonas clúster + rectángulos de gap bajo las velas (aditivo) */
+ /* [PARCHE-13] RANGOS ANCLADOS (anti-repaint): cada nivel 100x/50x/25x/10x/5x nace fijo
+    y PERMANECE en su precio hasta que el barrido lo CUMPLE → dorado ✓ sólido + glow.
+    Historia (velas cerradas): polilínea original intacta. Vela viva + extensión al eje +
+    etiquetas: usan el nivel ANCLADO (jamás el close vivo). Re-anclaje individual solo
+    tras LADDER_HOLD ms cumplido. Cero daño colateral. */
+ if(showLadder){
+  ensureLadder();
+  const a0=Math.max(0,Math.floor(xr-n)-1),a1=Math.min(L-1,Math.ceil(xr)+1);
+  const iLast=Math.max(0,Math.min(L-1,Math.floor(xr)));
+  const j=Math.min(L-1,iLast+1),edge=ML+pw,xA=X(iLast),xB=X(j);
+  /* close exacto en el borde del eje (solo para etiquetas cuando se mira HISTORIA) */
+  const fr=xB>xA?Math.min(1,Math.max(0,(edge-xA)/(xB-xA))):0;
+  const cEdge=cs[iLast].c+(cs[j].c-cs[iLast].c)*fr;
+  const liveEdge=iLast===L-1;
+  ctx.save();ctx.setLineDash([2,4]);ctx.lineWidth=1;ctx.font='9px system-ui';
+  const labs=[];
+  for(const row of ladderAnchor.rows){
+   const Lx=row.L,fL=1-1/Lx+MMR,fS=1+1/Lx-MMR,g=row.long,s=row.short;
+   const yOf=(i,f,anch)=>Y(i===L-1?anch.p:cs[i].c*f);
+   /* LONGS ↓ : historia intacta · vela viva sobre su nivel ANCLADO */
+   ctx.strokeStyle='rgba(255,120,120,.35)';ctx.beginPath();
+   for(let i=a0;i<=a1;i++){const x=X(i),y=yOf(i,fL,g);i===a0?ctx.moveTo(x,y):ctx.lineTo(x,y)}
+   if(X(a1)<edge)ctx.lineTo(edge,Y(a1===L-1?g.p:cs[a1].c*fL));
+   ctx.stroke();
+   /* SHORTS ↑ : ídem sobre su nivel ANCLADO */
+   ctx.strokeStyle='rgba(120,255,170,.35)';ctx.beginPath();
+   for(let i=a0;i<=a1;i++){const x=X(i),y=yOf(i,fS,s);i===a0?ctx.moveTo(x,y):ctx.lineTo(x,y)}
+   if(X(a1)<edge)ctx.lineTo(edge,Y(a1===L-1?s.p:cs[a1].c*fS));
+   ctx.stroke();
+   /* tramo CUMPLIDO: dorado sólido con glow sobre el tramo vivo → eje */
+   if(liveEdge){
+    const xLive=X(L-1);
+    const hitSeg=anch=>{ctx.save();ctx.setLineDash([]);ctx.strokeStyle='rgba(255,213,79,.95)';ctx.lineWidth=1.6;ctx.shadowColor='#ffd54f';ctx.shadowBlur=5;
+     ctx.beginPath();ctx.moveTo(xLive,Y(anch.p));ctx.lineTo(edge,Y(anch.p));ctx.stroke();ctx.restore()};
+    if(g.hit)hitSeg(g);
+    if(s.hit)hitSeg(s);
+   }
+   /* etiquetas: en vivo pegadas al nivel ANCLADO (✓ dorado si cumplido); en historia, fórmula original */
+   const pl=liveEdge?g.p:cEdge*fL,ps=liveEdge?s.p:cEdge*fS,yl=Y(pl),ys=Y(ps),tl=yl+10,ts=ys-4;
+   const gHit=liveEdge&&g.hit,sHit=liveEdge&&s.hit;
+   if(yl>MT&&yl<MT+ph&&tl>MT+9&&tl<MT+ph-2)labs.push({y:tl,txt:(gHit?'✓ ':'')+Lx+'x · '+fmt(pl),col:gHit?'#ffd54f':'rgba(255,140,140,.8)'});
+   if(ys>MT&&ys<MT+ph&&ts>MT+9&&ts<MT+ph-2)labs.push({y:ts,txt:(sHit?'✓ ':'')+Lx+'x · '+fmt(ps),col:sHit?'#ffd54f':'rgba(140,255,180,.8)'});
+  }
+  /* etiquetas pegadas a su línea, con fondo mínimo de legibilidad y anti-solape (se omiten si chocan) */
+  ctx.setLineDash([]);ctx.textAlign='right';
+  const used=[];
+  for(const lb of labs){
+   if(used.some(u=>Math.abs(u-lb.y)<10))continue;
+   used.push(lb.y);
+   const tw=ctx.measureText(lb.txt).width;
+   ctx.fillStyle='rgba(8,4,14,.72)';rr(edge-10-tw,lb.y-8,tw+8,11,3);ctx.fill();
+   ctx.fillStyle=lb.col;ctx.fillText(lb.txt,edge-6,lb.y);
+  }
+  ctx.restore();
+ }
+ const now=Date.now();
+ for(const ev of events){const age=now-ev.t;if(age>150000)continue;
+  if(ev.t>rpCut())continue; /* [PARCHE-20] jamás eventos futuros durante replay */
+  let i=cs.length-1;while(i>0&&cs[i].t>ev.t)i--;
+  const col=ev.side==='long'?'#ff5d5d':'#5dffb0';
+  ctx.globalAlpha=1-age/150000;ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=6;
+  ctx.beginPath();ctx.arc(X(i),Y(ev.p),2.5,0,7);ctx.fill();ctx.shadowBlur=0;ctx.globalAlpha=1}
+ drawBigLines(X,Y,cs,ML,MT,pw,ph); /* [PARCHE-16] línea del punto EXACTO de cada liquidación BigTraders ≥ umbral elegido */
+ drawFlow(X,Y,cs,ML,MT,pw,ph); /* [PARCHE-12] BigTraders + LARGE BUY/SELL transparentes */
+ const i0=Math.max(0,Math.floor(xr-n)-1),i1=Math.min(L-1,Math.ceil(xr)+1);
+ const bodyW=Math.max(1.5,bw*.62),wickW=Math.max(1,bw*.08);
+ for(let i=i0;i<=i1;i++){const c=cs[i],x=X(i),up=c.c>=c.o,col=up?'#2be08a':'#ff4d5e';
+  ctx.strokeStyle=col;ctx.lineWidth=wickW;
+  ctx.beginPath();ctx.moveTo(x,Y(c.h));ctx.lineTo(x,Y(c.l));ctx.stroke();
+  const yO=Y(c.o),yC=Y(c.c);
+  ctx.fillStyle=col;ctx.fillRect(x-bodyW/2,Math.min(yO,yC),bodyW,Math.max(1,Math.abs(yC-yO)))}
+ const yp=Y(px);
+ /* [PARCHE-8] línea blanca de precio fino-punteada y brillante (según captura) */
+ ctx.setLineDash([2,4]);ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1;
+ ctx.beginPath();ctx.moveTo(ML,yp);ctx.lineTo(ML+pw,yp);ctx.stroke();ctx.setLineDash([]);
+ drawSignals(X,Y,cs,ML,MT,pw,ph); /* [PARCHE-12] condición de mercado + possible bottom */
+ drawGapLabels(X,Y,cs,ML,MT,pw,ph); /* [PARCHE-14] etiquetas clúster/secuencia/relleno (aditivo) */
+ /* [PARCHE-8] MAGNET rediseñado: cápsula blanca fina + conector vertical + badge sobre la barra */
+ let ym=null;
+ if(M){ym=Y(M.p);
+  const barH=8,zx=ML+pw-Math.max(120,pw*.42);
+  ctx.fillStyle='rgba(8,4,14,.6)';ctx.strokeStyle='#ffffff';ctx.lineWidth=2;
+  ctx.shadowColor='rgba(255,255,255,.7)';ctx.shadowBlur=6;
+  rr(zx,ym-barH/2,ML+pw-zx,barH,barH/2);ctx.fill();ctx.stroke();ctx.shadowBlur=0;
+  if(Math.abs(ym-yp)>6){ctx.setLineDash([3,3]);ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=1;
+   ctx.beginPath();ctx.moveTo(ML+pw-1,yp);ctx.lineTo(ML+pw-1,ym);ctx.stroke();ctx.setLineDash([])}
+  const lbl='MAGNET '+Math.round(M.chance)+'%';
+  ctx.font='bold 12px system-ui';const lw=ctx.measureText(lbl).width+16;
+  let ly=ym-barH/2-26;if(ly<MT+4)ly=ym+barH/2+6;
+  const lx=Math.max(ML+6,ML+pw-2-lw);
+  ctx.fillStyle='#ffffff';rr(lx,ly,lw,20,6);ctx.fill();
+  ctx.fillStyle='#0a0612';ctx.textAlign='left';ctx.fillText(lbl,lx+8,ly+14)}
+ if(mode==='demo'){ctx.fillStyle='rgba(255,224,138,.5)';ctx.font='bold 12px system-ui';ctx.textAlign='right';ctx.fillText('DEMO · SIMULADO',ML+pw-8,MT+16)}
+ ctx.restore();
+ ctx.fillStyle='#08040f';ctx.fillRect(ML+pw,0,MR,H);
+ ctx.strokeStyle='#241536';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(ML+pw+.5,0);ctx.lineTo(ML+pw+.5,H);ctx.stroke();
+ ctx.font='11px ui-monospace,Consolas,monospace';ctx.fillStyle='#cfc4dd';ctx.textAlign='right';
+ const step=niceStep((vHi-vLo)/6);
+ for(let p=Math.ceil(vLo/step)*step;p<=vHi;p+=step){const y=Y(p);if(y>MT+8&&y<MT+ph-6)ctx.fillText(fmt(p),W-8,y+4)}
+ const tagX=ML+pw+8,tagW=MR-16,reserved=[yp];if(ym!=null)reserved.push(ym);
+ const list=clusters().map(c=>({p:c.p,v:c.v,y:Y(c.p)})).filter(c=>c.y>MT+18&&c.y<MT+ph-18&&!reserved.some(r=>Math.abs(r-c.y)<34)).sort((a,b)=>a.y-b.y);
+ const placed=[];const warm=['#ffd9a8','#ffab7a','#ffe49a'];let wi=0;
+ for(const c of list){
+  const colr=warm[wi%3];
+  /* [PARCHE-9] LÍNEA DE NIVEL a lo ancho del gráfico (la que faltaba según flechas de la captura):
+     sale de la etiqueta y cruza todo el heatmap hasta el borde izquierdo */
+  ctx.strokeStyle=colr;ctx.globalAlpha=.30;ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(ML,c.y);ctx.lineTo(ML+pw,c.y);ctx.stroke();
+  ctx.globalAlpha=1;
+  let y=c.y;for(const p of placed)if(Math.abs(y-p)<34)y=p+34;
+  if(y>MT+ph-20||reserved.some(r=>Math.abs(r-y)<24))continue;placed.push(y);
+  /* [PARCHE-9] conector sólido etiqueta→nivel en el color cálido de la etiqueta (más visible) */
+  ctx.strokeStyle=colr;ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(ML+pw,c.y);ctx.lineTo(tagX-3,c.y);ctx.lineTo(tagX-3,y);ctx.lineTo(tagX,y);ctx.stroke();
+  ctx.fillStyle=colr;rr(tagX,y-15,tagW,30,4);ctx.fill();
+  ctx.fillStyle='#1a0a00';ctx.textAlign='left';ctx.font='bold 11px system-ui';ctx.fillText('$'+fmtMoney(c.v),tagX+7,y-2);
+  ctx.font='10px ui-monospace,Consolas,monospace';ctx.fillText(fmt(c.p),tagX+7,y+11)}
+ if(M&&ym!=null){
+  const ty=Math.max(MT+16,Math.min(MT+ph-16,ym));
+  ctx.fillStyle='#ffd54f';rr(tagX,ty-15,tagW,30,6);ctx.fill();
+  ctx.fillStyle='#1a0a00';ctx.textAlign='left';ctx.font='bold 11px system-ui';ctx.fillText('$'+fmtMoney(zoneNotional(M.lo,M.hi)),tagX+7,ty-2);
+  ctx.font='10px ui-monospace,Consolas,monospace';ctx.fillText(fmt(M.p),tagX+7,ty+11);
+  /* [PARCHE-8] anillo terminal blanco puro (sin punto amarillo) como en la captura */
+  ctx.fillStyle='#0a0612';ctx.strokeStyle='#fff';ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(ML+pw,ym,5,0,7);ctx.fill();ctx.stroke()}
+ const pty=Math.max(MT+10,Math.min(MT+ph-10,yp));
+ ctx.fillStyle='#ff4d67';rr(tagX,pty-9,tagW,18,4);ctx.fill();
+ ctx.fillStyle='#fff';ctx.font='bold 11px ui-monospace,Consolas,monospace';ctx.textAlign='left';ctx.fillText(fmt(px),tagX+7,pty+4);
+ ctx.fillStyle='#ff4d67';ctx.beginPath();ctx.arc(ML+pw,yp,3,0,7);ctx.fill();
+ ctx.fillStyle='#8a7f9a';ctx.font='10px ui-monospace,Consolas,monospace';ctx.textAlign='center';
+ const every=Math.max(1,Math.round(n/6));
+ for(let i=i0;i<=i1;i++){if(i%every)continue;const x=X(i);if(x>ML+24&&x<ML+pw-24)ctx.fillText(fmtT(cs[i].t),x,H-7)}
+ /* [PARCHE-10] crosshair de precio: se pinta AL FINAL (encima del eje) con la geometría viva del frame */
+ drawCrosshair(W,ML,MR,MT,MB,pw,ph,vLo,vHi);
+ rpRender(); /* [PARCHE-20] overlay de selección ✂ (solo activo en modo pick · cero coste en vivo) */
+}
+/* ============ [PARCHE-12] RENDER DE SEÑALES (transparente · libre movimiento · cero estorbo) ============ */
+function drawWalls(Y,ML,MT,pw,ph){
+ if(!showSignals||!S)return;
+ if(RP.on&&wallsT>rpCut())return; /* [PARCHE-20] libro vivo jamás se pinta sobre historia pasada */
+ if(mode!=='demo'&&wallsT&&Date.now()-wallsT>12000)return; /* libro rancio → no pintar */
+ ctx.save();ctx.font='bold 9px system-ui';ctx.textAlign='left';
+ const used=[];
+ const paint=(arr,dir)=>{const pre=dir<0?'rgba(43,224,138,':'rgba(255,77,94,';
+  for(const w of arr){const y=Y(w.p);if(y<MT+4||y>MT+ph-4)continue;
+   const h=Math.max(3,Math.min(12,3+Math.log10(w.usd/WALL_FLOOR+1)*4));
+   ctx.fillStyle=pre+'.13)';ctx.fillRect(ML,y-h/2,pw,h);
+   ctx.strokeStyle=pre+'.5)';ctx.lineWidth=1;ctx.setLineDash([6,4]);
+   ctx.beginPath();ctx.moveTo(ML,Math.round(y)+.5);ctx.lineTo(ML+pw,Math.round(y)+.5);ctx.stroke();ctx.setLineDash([]);
+   if(used.some(u=>Math.abs(u-y)<12))continue;used.push(y);
+   const txt=(dir<0?'BID WALL $':'ASK WALL $')+fmtMoney(w.usd),tw=ctx.measureText(txt).width;
+   ctx.fillStyle='rgba(8,4,14,.55)';rr(ML+4,y-8,tw+10,12,3);ctx.fill();
+   ctx.fillStyle=pre+'.95)';ctx.fillText(txt,ML+9,y+1)}};
+ paint(walls.bid,-1);paint(walls.ask,1);
+ ctx.restore();
+}
+function drawFlow(X,Y,cs,ML,MT,pw,ph){
+ if(!showSignals)return;const now=Date.now();
+ ctx.save();ctx.font='bold 9px system-ui';
+ const idx=t=>{let i=cs.length-1;while(i>0&&cs[i].t>t)i--;return i};
+ const used=[];
+ const label=(x,y,txt,col,above)=>{
+  if(used.some(u=>Math.abs(u-y)<11))return;
+  const tw=ctx.measureText(txt).width;let lx=Math.max(ML+4,Math.min(ML+pw-tw-8,x-tw/2));
+  const ly=above?y-16:y+7;if(ly<MT+2||ly>MT+ph-13)return;used.push(y);
+  ctx.textAlign='left';ctx.fillStyle='rgba(8,4,14,.6)';rr(lx-4,ly,tw+8,11,3);ctx.fill();
+  ctx.fillStyle=col;ctx.fillText(txt,lx,ly+8)};
+ let recent=0; /* LARGE BUY / LARGE SELL: triángulos que se desvanecen (ventas con libre movimiento) */
+ for(let k=largeTrades.length-1;k>=0;k--){const e=largeTrades[k],age=now-e.t;if(age>120000)continue;
+  if(e.t>rpCut())continue; /* [PARCHE-20] jamás eventos futuros durante replay */
+  const x=X(idx(e.t)),y=Y(e.p);if(x<ML-8||x>ML+pw+8||y<MT-8||y>MT+ph+8)continue;
+  const buy=e.side==='buy',col=buy?'#2be08a':'#ff4d5e',s=Math.max(3,Math.min(6,3+Math.log10(e.usd/LARGE_USD+1)*2));
+  ctx.globalAlpha=.55*(1-age/120000);ctx.fillStyle=col;ctx.beginPath();
+  if(buy){ctx.moveTo(x,y+2);ctx.lineTo(x-s,y+2+s*1.5);ctx.lineTo(x+s,y+2+s*1.5)}
+  else{ctx.moveTo(x,y-2);ctx.lineTo(x-s,y-2-s*1.5);ctx.lineTo(x+s,y-2-s*1.5)}
+  ctx.closePath();ctx.fill();
+  if(recent<5&&age<45000){label(x,buy?y+10:y-10,(buy?'LARGE BUY $':'LARGE SELL $')+fmtMoney(e.usd),col,!buy);recent++}
+  ctx.globalAlpha=1}
+ recent=0; /* ⚡ BIGTRADERS: rombo con glow + etiqueta */
+ for(let k=bigEvents.length-1;k>=0;k--){const e=bigEvents[k],age=now-e.t;if(age>600000)continue;
+  if(e.t>rpCut())continue; /* [PARCHE-20] jamás eventos futuros durante replay */
+  const x=X(idx(e.t)),y=Y(e.p);if(x<ML-8||x>ML+pw+8||y<MT-8||y>MT+ph+8)continue;
+  const col=e.side==='long'?'#ff5d5d':'#5dffb0';
+  ctx.globalAlpha=.9*(1-age/600000);ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=8;
+  ctx.beginPath();ctx.moveTo(x,y-5);ctx.lineTo(x+5,y);ctx.lineTo(x,y+5);ctx.lineTo(x-5,y);ctx.closePath();ctx.fill();
+  ctx.shadowBlur=0;
+  if(recent<3){label(x,y,'⚡BIGTRADERS $'+fmtMoney(e.usd),'#ffd9a8',e.side==='short');recent++}
+  ctx.globalAlpha=1}
+ ctx.restore();
+}
+function drawSignals(X,Y,cs,ML,MT,pw,ph){
+ if(!showSignals)return;const now=Date.now();
+ ctx.save();ctx.font='bold 9px system-ui';
+ const idx=t=>{let i=cs.length-1;while(i>0&&cs[i].t>t)i--;return i};
+ for(const s of signals){const age=now-s.t;if(age>600000)continue;
+  if(s.t>rpCut())continue; /* [PARCHE-20] jamás eventos futuros durante replay */
+  const a=Math.max(.15,1-age/600000),x=X(idx(s.t));
+  if(s.kind==='bottom'){const y=Y(s.p);if(y<MT+4||y>MT+ph-4)continue;
+   ctx.globalAlpha=.85*a;ctx.strokeStyle='#7ee2a0';ctx.lineWidth=2;ctx.shadowColor='#2be08a';ctx.shadowBlur=6;
+   ctx.beginPath();ctx.moveTo(x-6,y+8);ctx.lineTo(x,y+2);ctx.lineTo(x+6,y+8);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(x-6,y+15);ctx.lineTo(x,y+9);ctx.lineTo(x+6,y+15);ctx.stroke();ctx.shadowBlur=0;
+   const txt='POSSIBLE BOTTOM · IMBALANCE+BULLISH',tw=ctx.measureText(txt).width;
+   const lx=Math.max(ML+4,Math.min(ML+pw-tw-10,x-tw/2)),ly=Math.min(MT+ph-14,y+20);
+   ctx.fillStyle='rgba(8,4,14,.65)';rr(lx-4,ly,tw+8,12,3);ctx.fill();
+   ctx.fillStyle='#7ee2a0';ctx.textAlign='left';ctx.fillText(txt,lx,ly+9);
+  }else if(x>ML&&x<ML+pw){const col=s.kind==='bear'?'#ff4d5e':'#2be08a';
+   ctx.globalAlpha=.28*a;ctx.strokeStyle=col;ctx.lineWidth=1;ctx.setLineDash([3,5]);
+   ctx.beginPath();ctx.moveTo(Math.round(x)+.5,MT);ctx.lineTo(Math.round(x)+.5,MT+ph);ctx.stroke();ctx.setLineDash([]);
+   ctx.globalAlpha=.9*a;const txt=s.kind==='bear'?'BEARISH':'BULLISH',tw=ctx.measureText(txt).width;
+   const lx=Math.max(ML+2,Math.min(ML+pw-tw-10,x-tw/2));
+   ctx.fillStyle='rgba(8,4,14,.7)';rr(lx-4,MT+2,tw+8,12,3);ctx.fill();
+   ctx.fillStyle=col;ctx.textAlign='left';ctx.fillText(txt,lx,MT+11)}
+  ctx.globalAlpha=1}
+ ctx.restore();
+}
+/* ============ NAVEGACIÓN LIBRE (PARCHE-9: paneo izquierdo sin tope artificial) ============ */
+let drag=null;
+cv.addEventListener('pointerdown',e=>{if(!S)return;cv.setPointerCapture(e.pointerId);
+ const r=cv.getBoundingClientRect();
+ drag={x:e.clientX,y:e.clientY,axis:e.clientX-r.left>GM.ML+(cv.clientWidth-GM.ML-GM.MR)};
+ cv.style.cursor='grabbing';$('tip').style.display='none'});
+cv.addEventListener('pointermove',e=>{
+ if(drag&&S){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+  const pw=cv.clientWidth-GM.ML-GM.MR,ph=cv.clientHeight-GM.MT-GM.MB,bw=pw/view.n;
+  if(drag.axis){ensureManual();zoomY(Math.exp(dy*.004))}
+  else{
+   /* [PARCHE-9]下限 negativa: arrastrar hacia la IZQUIERDA desplaza libremente el gráfico
+      (view.off<0 = espacio futuro a la derecha, sin snap-back, sin tope en 0) */
+   view.off=Math.max(-view.n*0.8,Math.min(S.cs.length-3,view.off+dx/bw));
+   if(dy){ensureManual();const span=view.yHi-view.yLo;view.yLo+=dy*span/ph;view.yHi+=dy*span/ph}}
+  return}
+ tooltip(e)});
+const endDrag=()=>{drag=null;cv.style.cursor='crosshair'};
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
+cv.addEventListener('wheel',e=>{if(!S)return;e.preventDefault();
+ const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+ const pw=cv.clientWidth-GM.ML-GM.MR,ph=cv.clientHeight-GM.MT-GM.MB;
+ if(x>GM.ML+pw){ensureManual();const p=view.yHi-(y-GM.MT)/ph*(view.yHi-view.yLo);zoomY(Math.exp(e.deltaY*.0015),p);return}
+ const f=e.deltaY>0?1.12:1/1.12,frac=Math.max(0,Math.min(1,(x-GM.ML)/pw));
+ const L=S.cs.length,xr=L-1-view.off+shiftBars(),iAt=xr-(1-frac)*view.n;
+ view.n=Math.max(15,Math.min(600,view.n*f));
+ const xr2=iAt+(1-frac)*view.n;
+ /* [PARCHE-9] mismo criterio: permitir off negativo tras zoom */
+ view.off=Math.max(-view.n*0.7,Math.min(L-3,L-1+shiftBars()-xr2));
+},{passive:false});
+cv.addEventListener('dblclick',resetView);
+cv.addEventListener('mouseleave',()=>$('tip').style.display='none');
+function tooltip(e){if(!S)return;const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+ const{ML,MR,MT,MB}=GM,pw=cv.clientWidth-ML-MR,ph=cv.clientHeight-MT-MB;
+ if(x<ML||x>ML+pw||y<MT||y>MT+ph){$('tip').style.display='none';return}
+ const cols=S.cols.concat([S.act]),L=cols.length,xr=L-1-view.off+shiftBars();
+ const i=Math.max(0,Math.min(L-1,Math.round(xr-(1-(x-ML)/pw)*view.n)));
+ const p=view.yHi-(y-MT)/ph*(view.yHi-view.yLo);
+ const b=Math.max(0,Math.min(BINS-1,Math.floor((p-S.pmin)/S.step)));
+ let mx=0;for(const c of cols)for(const v of c)if(v>mx)mx=v;
+ const c=S.cs[i],t=$('tip');
+ t.style.display='block';t.style.left=Math.min(x+14,cv.clientWidth-190)+'px';t.style.top=Math.min(y+10,cv.clientHeight-110)+'px';
+ t.textContent=`${fmtT(c.t)}\nO:${fmt(c.o)}  H:${fmt(c.h)}\nL:${fmt(c.l)}  C:${fmt(c.c)}\nNivel: $${fmt(p)}\nIntensidad: ${Math.round(100*cols[i][b]/(mx||1))}%`}
+/* ============ [PARCHE-10] CROSSHAIR DE PRECIO (MÓDULO ADITIVO · cero daño colateral) ============ */
+let hover=null;   /* {x,y} en px CSS relativos al canvas · null = cursor fuera del gráfico */
+function drawCrosshair(W,ML,MR,MT,MB,pw,ph,vLo,vHi){
+ if(!hover||!S)return;
+ const hx=hover.x,hy=hover.y;
+ if(hx<ML||hx>W||hy<MT||hy>MT+ph)return;                 /* fuera del área útil (incl. eje der.) → nada */
+ const yc=Math.max(MT,Math.min(MT+ph,hy));               /* clamp vertical del cursor */
+ const p=vHi-(yc-MT)/ph*(vHi-vLo);                       /* MISMA inversión Y→precio que tooltip/zoom */
+ const y=Math.round(yc)+.5;                              /* línea nítida de 1 px */
+ const tagX=ML+pw+8,tagW=MR-16;                          /* idéntico al resto de etiquetas del eje */
+ const ty=Math.max(MT+10,Math.min(MT+ph-10,y));          /* badge siempre dentro (mismo criterio que el tag de precio) */
+ ctx.save();                                             /* aísla dash/font/align/alpha: sin fuga de estado */
+ ctx.setLineDash([4,4]);ctx.lineWidth=1;ctx.strokeStyle='rgba(232,224,240,.75)';
+ ctx.beginPath();ctx.moveTo(ML,y);ctx.lineTo(ML+pw,y);ctx.stroke();
+ ctx.setLineDash([]);ctx.strokeStyle='rgba(232,224,240,.95)';
+ ctx.beginPath();ctx.moveTo(ML+pw,y);ctx.lineTo(tagX-3,y);ctx.lineTo(tagX-3,ty);ctx.lineTo(tagX,ty);ctx.stroke();
+ ctx.fillStyle='#e8e0f0';rr(tagX,ty-9,tagW,18,4);ctx.fill();
+ ctx.fillStyle='#0a0612';ctx.font='bold 11px ui-monospace,Consolas,monospace';ctx.textAlign='left';
+ ctx.fillText(fmt(p),tagX+7,ty+4);
+ ctx.restore();
+}
+cv.addEventListener('pointermove',e=>{if(!S)return;const r=cv.getBoundingClientRect();hover={x:e.clientX-r.left,y:e.clientY-r.top}},{passive:true});
+cv.addEventListener('pointerleave',()=>{hover=null});
+cv.addEventListener('pointercancel',()=>{hover=null});
+cv.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')hover=null});
+window.addEventListener('blur',()=>{hover=null});
+/* ============ [PARCHE-20] REPLAY DE BARRAS · MISMA LÓGICA TF·PRO (ADITIVO · cero daño colateral) ============
+   Port fiel de Panel.replay + REPLAY-PRO de TF·PRO HARMONICPATTERNS:
+   · ⏯ REPLAY (cabecera) → modo selección ✂: línea azul sigue el cursor sobre el histórico COMPLETO,
+     click fija la vela de inicio (Esc cancela · Enter confirma · ←→ Shift×10 mueve la selección).
+   · Confirmado el inicio: el modelo visible S pasa a ser el slice causal cs[0..cur] + cols[0..cur-1]
+     + snapshot histórico cols[cur] (JAMÁS lookahead: buildHistory procesa secuencialmente candle a
+     candle, cada cols[k] contiene SOLO información hasta la vela k). El modelo vivo queda intacto
+     en S_live; tick/rollover/realLiq/onBaseKline/route/onLargeTrade/detectWalls/restPoll/restDepth/
+     tryReal/watchdog quedan EN GUARDIA (early-return RP.on), igual que onBase() de TF·PRO ignora
+     el feed durante el replay. El WS sigue conectado y lastTick fresco (salud de conexión intacta).
+   · Dock idéntico: ✂ ⏮ ▶/⏸ ⏭ · velocidad 1/2/5/10/25 b/s · contador (cur+1)/L · ⦿ En vivo.
+     Playback setInterval(1000/speed) (mismo motor que runPlay de TF·PRO · sin bloquear el hilo).
+   · Línea de corte arrastrable ±6px (REPLAY-PRO): scrub con rebuild throttled por rAF ·
+     REPLAY-HIDE: corte confirmado invisible, zona de agarre viva · chip de fecha "Re: ..." en el eje.
+   · Overlays en vivo (events/bigEvents/largeTrades/signals/walls) filtrados por el tiempo de corte
+     rpCut() → jamás se pinta un evento futuro durante el replay histórico.
+   · Salir (⦿ En vivo / ⏯ REPLAY): restaura S_live y switchAll() recarga datos en vivo
+     (paridad exitReplay→setMarket de TF·PRO). Cambio de mercado/TF durante replay → salida silenciosa
+     previa (paridad setMarket→exitReplay(true)). rAF throttle 33ms y timers originales INTOCADOS
+     (multihilo preservado: playback por timer, scrub por rAF, cero bucles bloqueantes). */
+const RP={on:false,cur:0,playing:false,speed:2,timer:null,pick:false,pickI:-1,pickPrev:-1,started:false,drag:false};
+let S_live=null,rpDragX=0,rpDown=null,rpGapPend=false;
+const rpDOW=['dom','lun','mar','mié','jue','vie','sáb'];
+const rpMONTHS=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+function rpCut(){if(!RP.on||RP.pick||!S||!S.cs.length)return Infinity;return S.cs[S.cs.length-1].t+tfMs()}
+function rpModel(){
+ const H=S_live;if(!H)return S;
+ if(!RP.on||RP.pick)return H;
+ const L=H.cs.length,cur=Math.max(20,Math.min(L-1,RP.cur));
+ const cs=H.cs.slice(0,cur+1);
+ const cols=H.cols.slice(0,Math.min(cur,H.cols.length));
+ const act=cur<H.cols.length?H.cols[cur]:H.act;
+ const px=cs[cur].c;
+ return{cs,cols,act,pmin:H.pmin,pmax:H.pmax,step:H.step,px,prevPx:px,lastT:H.lastT};
+}
+function rpApply(){
+ S=rpModel();
+ if(!rpGapPend){rpGapPend=true;requestAnimationFrame(()=>{rpGapPend=false;try{if(RP.on&&!RP.pick)gapScan()}catch(e){}})}
+}
+function rpChipDate(t){const d=new Date(t);return 'Re: '+rpDOW[d.getDay()]+' '+String(d.getDate()).padStart(2,'0')+' '+rpMONTHS[d.getMonth()]+" '"+String(d.getFullYear()).slice(-2)}
+function rpIdxAt(mx){
+ const full=(RP.on&&S_live)?S_live.cs.length:S.cs.length;
+ const base=(RP.on&&!RP.pick)?RP.cur:S.cs.length-1;
+ const W=cv.clientWidth,pw=W-GM.ML-GM.MR,xr=base-view.off+shiftBars();
+ return Math.max(20,Math.min(full-1,Math.round(xr-(1-(mx-GM.ML)/pw)*view.n)));
+}
+function rpXOf(i){const W=cv.clientWidth,pw=W-GM.ML-GM.MR,L=S.cs.length,xr=L-1-view.off+shiftBars();
+ return GM.ML+pw*(1-(xr-i)/view.n)}
+function rpStopPlay(){if(RP.timer){clearInterval(RP.timer);RP.timer=null}}
+function rpPickUI(active){for(const id of['rpPlay','rpStep','rpBack']){const b=$(id);if(b){b.disabled=active;b.style.opacity=active?'.35':''}}
+ const pb=$('rpPick');if(pb)pb.style.color=active?'var(--gold)':''}
+function rpDock(){
+ const cnt=$('rpCnt');if(cnt)cnt.textContent=RP.pick?'✂ elige vela':(RP.cur+1)+' / '+(S_live?S_live.cs.length:0);
+ const pb=$('rpPlay');if(pb)pb.textContent=RP.playing?'⏸':'▶';
+ rpPickUI(RP.pick);
+ if(!RP.pick&&view.off>shiftBars())view.off=0; /* follow del cursor (paridad updateDock TF·PRO) */
+}
+function rpEnterPick(){
+ if(!RP.on)return;
+ rpStopPlay();RP.playing=false;
+ RP.pickPrev=RP.started?RP.cur:-1;
+ RP.pick=true;RP.pickI=-1;
+ S=S_live; /* TF·PRO: durante pick se ve el histórico COMPLETO */
+ rpDock();
+}
+function rpConfirmPick(i){
+ const L=S_live.cs.length;if(!RP.on||!RP.pick||!L)return;
+ RP.cur=Math.max(20,Math.min(L-1,Math.round(i)));
+ RP.pick=false;RP.started=true;RP.pickI=-1;RP.pickPrev=-1;
+ rpApply();view.off=0;rpDock();
+ toast('Inicio fijado en vela '+(RP.cur+1)+' / '+L+' · ▶ para reproducir.');
+}
+function rpCancelPick(){
+ if(!RP.on||!RP.pick)return;
+ if(RP.started&&RP.pickPrev>=0){RP.cur=RP.pickPrev;RP.pick=false;RP.pickI=-1;RP.pickPrev=-1;rpApply();rpDock()}
+ else rpExit();
+}
+function rpSetCursor(i,final){
+ const L=S_live.cs.length;if(!RP.on||RP.pick||!L)return;
+ const ni=Math.max(20,Math.min(L-1,Math.round(i)));
+ if(ni===RP.cur&&!final)return;
+ RP.cur=ni;rpApply();
+ if(final)rpDock();
+}
+function rpRunPlay(){
+ rpStopPlay();
+ RP.timer=setInterval(()=>{
+  if(RP.pick||RP.drag){RP.playing=false;rpStopPlay();rpDock();return}
+  const L=S_live.cs.length;
+  if(RP.cur>=L-1){RP.playing=false;rpStopPlay();rpDock();return}
+  RP.cur++;rpApply();rpDock();
+ },1000/RP.speed);
+}
+function rpAction(r){
+ const L=S_live?S_live.cs.length:0;
+ if(r==='pick'){RP.pick?rpCancelPick():rpEnterPick()}
+ if(r==='play'&&!RP.pick){RP.playing=!RP.playing;RP.playing?rpRunPlay():rpStopPlay()}
+ if(r==='step'&&!RP.pick){RP.cur=Math.min(L-1,RP.cur+1);RP.started=true;rpApply();rpDock()}
+ if(r==='back'&&!RP.pick){RP.cur=Math.max(20,RP.cur-1);RP.started=true;rpApply();rpDock()}
+ if(r==='live')rpExit();
+ rpDock();
+}
+function rpEnter(){
+ if(!S||!S.cs||S.cs.length<60){toast('Replay: se necesitan más barras.');return}
+ S_live=S;
+ RP.on=true;RP.playing=false;RP.started=false;RP.drag=false;
+ RP.cur=Math.max(20,Math.min(S.cs.length-1,RP.cur||Math.max(40,S.cs.length-180)));
+ $('rpDock').style.display='flex';$('rpBadge').style.display='block';$('rpBtn').className='on';
+ rpEnterPick();
+ toast('✂ Selecciona la vela de inicio — click en el gráfico.');
+}
+function rpExit(silent){
+ rpStopPlay();
+ RP.on=false;RP.pick=false;RP.started=false;RP.drag=false;RP.pickI=-1;RP.pickPrev=-1;RP.playing=false;
+ $('rpDock').style.display='none';$('rpBadge').style.display='none';$('rpBtn').className='';
+ if(S_live)S=S_live;
+ if(!silent){switchAll();toast('Replay: vuelta a datos en vivo.')}
+}
+function rpToggle(){RP.on?rpExit():rpEnter()}
+function rpRender(){
+ if(!RP.on||!RP.pick||!S||!S.cs.length)return;
+ const W=cv.clientWidth,H=cv.clientHeight,ML=GM.ML,MR=GM.MR,MT=GM.MT,MB=GM.MB,pw=W-ML-MR,ph=H-MT-MB,L=S.cs.length;
+ let i=RP.pickI;
+ if(hover&&hover.x>=ML&&hover.x<=ML+pw&&hover.y>=MT&&hover.y<=MT+ph)i=rpIdxAt(hover.x);
+ if(!(i>=0))i=Math.max(20,Math.min(L-1,Math.round(L-1-view.off)));
+ const xx=rpXOf(i),b=S.cs[i];
+ ctx.save();
+ ctx.beginPath();ctx.rect(0,0,W,H-MB);ctx.clip();
+ ctx.strokeStyle='#2962ff';ctx.lineWidth=1.6;ctx.shadowColor='rgba(41,98,255,.8)';ctx.shadowBlur=6;
+ ctx.beginPath();ctx.moveTo(xx,0);ctx.lineTo(xx,H-MB);ctx.stroke();ctx.shadowBlur=0;
+ const yy=Math.max(MT+14,Math.min(MT+ph-14,hover?hover.y:MT+ph*0.5));
+ ctx.fillStyle='rgba(8,12,20,.9)';ctx.beginPath();ctx.arc(xx,yy,11,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle='#2962ff';ctx.lineWidth=1;ctx.stroke();
+ ctx.font='13px system-ui';ctx.textAlign='center';ctx.fillStyle='#e2e8f0';ctx.fillText('✂',xx,yy+4.5);
+ ctx.restore();
+ ctx.save();ctx.font='700 10px system-ui';
+ const tx=rpChipDate(b.t),tw=ctx.measureText(tx).width+14;
+ const bx=Math.max(2,Math.min(W-tw-2,xx-tw/2));
+ ctx.fillStyle='#2962ff';ctx.fillRect(bx,H-MB+1,tw,MB-2);
+ ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText(tx,bx+tw/2,H-6);
+ ctx.restore();
+ ctx.save();ctx.font='800 11px system-ui';ctx.textAlign='center';
+ const msg='✂ Seleccionar barra — click para fijar el inicio del replay · Esc cancela';
+ const mw=ctx.measureText(msg).width+18;
+ ctx.fillStyle='rgba(41,98,255,.16)';ctx.fillRect(ML+pw/2-mw/2,MT+8,mw,22);
+ ctx.strokeStyle='rgba(41,98,255,.55)';ctx.lineWidth=1;ctx.strokeRect(ML+pw/2-mw/2+.5,MT+8.5,mw-1,21);
+ ctx.fillStyle='#7fb0ff';ctx.fillText(msg,ML+pw/2,MT+23);
+ ctx.restore();
+}
+function rpHitCut(mx,my){
+ if(!RP.on||RP.pick||RP.drag||!RP.started||!S||!S.cs.length)return false;
+ const W=cv.clientWidth,H=cv.clientHeight,ML=GM.ML,MR=GM.MR,MT=GM.MT,MB=GM.MB,pw=W-ML-MR,ph=H-MT-MB;
+ if(mx<ML||mx>ML+pw||my<MT||my>MT+ph)return false;
+ return Math.abs(mx-rpXOf(S.cs.length-1))<=6;
+}
+/* --- interacción (captura · patrón REPLAY-PRO: jamás estorba paneo/zoom fuera del replay) --- */
+document.addEventListener('pointerdown',e=>{
+ if(e.target!==cv||!RP.on)return;
+ const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+ if(RP.pick){rpDown={x:e.clientX,y:e.clientY};return}
+ if(rpHitCut(mx,my)){
+  e.preventDefault();e.stopPropagation();
+  rpStopPlay();RP.playing=false;
+  RP.drag=true;rpDragX=mx-rpXOf(S.cs.length-1);
+  try{cv.setPointerCapture(e.pointerId)}catch(err){}
+  cv.style.cursor='ew-resize';
+ }
+},true);
+window.addEventListener('pointermove',e=>{
+ if(!RP.drag)return;
+ e.stopPropagation();
+ const r=cv.getBoundingClientRect(),mx=e.clientX-r.left;
+ rpSetCursor(rpIdxAt(mx-rpDragX),false);
+},true);
+window.addEventListener('pointerup',e=>{
+ if(!RP.drag)return;
+ e.stopPropagation();
+ RP.drag=false;cv.style.cursor='crosshair';
+ rpSetCursor(RP.cur,true);
+ toast('Replay: corte movido a vela '+(RP.cur+1)+' / '+S_live.cs.length);
+},true);
+window.addEventListener('blur',()=>{if(RP.drag){RP.drag=false;cv.style.cursor='crosshair';rpSetCursor(RP.cur,true)}});
+document.addEventListener('click',e=>{
+ if(e.target!==cv||!RP.on||!RP.pick)return;
+ if(rpDown&&Math.hypot(e.clientX-rpDown.x,e.clientY-rpDown.y)>3)return;
+ const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+ const W=cv.clientWidth,H=cv.clientHeight,ML=GM.ML,MR=GM.MR,MT=GM.MT,MB=GM.MB,pw=W-ML-MR,ph=H-MT-MB;
+ if(mx<ML||mx>ML+pw||my<MT||my>MT+ph)return;
+ e.preventDefault();e.stopPropagation();
+ rpConfirmPick(rpIdxAt(mx));
+},true);
+cv.addEventListener('pointermove',e=>{
+ if(!RP.on)return;
+ const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+ if(RP.pick){const i=rpIdxAt(mx);if(i!==RP.pickI)RP.pickI=i}
+ else if(rpHitCut(mx,my))cv.style.cursor='ew-resize';
+},{passive:true});
+document.addEventListener('keydown',e=>{
+ if(!RP.on||!RP.pick)return;
+ const tag=document.activeElement&&document.activeElement.tagName;
+ if(tag==='INPUT'||tag==='SELECT'||tag==='TEXTAREA')return;
+ const L=S_live.cs.length;
+ if(e.key==='Escape'){e.preventDefault();e.stopPropagation();rpCancelPick();return}
+ if(e.key==='Enter'){const i=RP.pickI>=0?RP.pickI:Math.max(20,Math.min(L-1,Math.round(L-1-view.off)));
+  e.preventDefault();e.stopPropagation();rpConfirmPick(i);return}
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  const cur=RP.pickI>=0?RP.pickI:Math.max(20,Math.min(L-1,Math.round(L-1-view.off)));
+  const ni=Math.max(20,Math.min(L-1,cur+(e.key==='ArrowRight'?1:-1)*(e.shiftKey?10:1)));
+  RP.pickI=ni;
+  const xx=rpXOf(ni),W=cv.clientWidth,pw=W-GM.ML-GM.MR;
+  if(xx<GM.ML+10||xx>GM.ML+pw-10)view.off=Math.max(-view.n,Math.min(L-3,L-1-ni+shiftBars()-Math.floor(view.n/2)));
+  e.preventDefault();e.stopPropagation();
+ }
+},true);
+/* --- dock UI (réplica rdock TF·PRO) --- */
+$('rpBtn').onclick=rpToggle;
+$('rpPick').onclick=()=>rpAction('pick');
+$('rpBack').onclick=()=>rpAction('back');
+$('rpPlay').onclick=()=>rpAction('play');
+$('rpStep').onclick=()=>rpAction('step');
+$('rpLive').onclick=()=>rpAction('live');
+$('rpSpeed').onchange=e=>{RP.speed=+e.target.value};
+/* ============ TIMERS (INTACTOS) ============ */
+setInterval(updatePanels,500);
+setInterval(updateChip,250);
+setInterval(()=>{rate=Math.round(tickCnt/2);tickCnt=0},2000);
+/* [PARCHE-12] detector de régimen + possible bottom + limpieza de libro rancio */
+setInterval(()=>{if(!S)return;detectConditions();
+ if(mode!=='demo'&&wallsT&&Date.now()-wallsT>12000){walls={bid:[],ask:[]};depthTotals=null}},1000);
+setInterval(()=>{if(!S||RP.on)return;const now=Date.now();
+ if(mode==='live'&&lastTick&&now-lastTick>15000){srcIdx++;connectWS()}
+ else if(mode==='rest'){if(now>restRetryAt){fails=0;srcIdx=0;connectWS()}else restPoll()}
+ else if(mode==='demo'&&!fetching&&now>retryAt)tryReal();
+ if(needRefresh&&mode!=='demo'&&!fetching&&now-lastRefresh>30000)tryReal();
+},5000);
+setInterval(()=>{if(mode==='rest'){restPoll();restDepth()}},15000);
+window.onresize=()=>{};
+ui();switchAll();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
